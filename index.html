@@ -180,7 +180,7 @@ h3.h{margin:18px 2px 8px;font-size:15px;color:var(--mut);text-transform:uppercas
       ],
       fields: [
         DM('B'),
-        { k: 'tipo', t: 'text', label: 'Tipo de obra de arte', x: 'C', sug: ['Tubo circular', 'Tubo HDPE', 'Tubo corrugado', 'Cajón', 'Losa', 'Bóveda'] },
+        { k: 'tipo', t: 'text', label: 'Tipo de obra de arte', x: 'C', sug: ['Tubo cemento', 'Tubo HDPE', 'Tubo corrugado acero', 'Cajón', 'Losa', 'Bóveda'] },
         { sec: 'Dimensiones' },
         { k: 'diam', t: 'num', label: 'Diámetro', unit: 'm', x: 'H' },
         { k: 'alto', t: 'num', label: 'Altura', unit: 'm', x: 'I' },
@@ -226,7 +226,7 @@ h3.h{margin:18px 2px 8px;font-size:15px;color:var(--mut);text-transform:uppercas
       photos: [{ k: 'be', label: 'Boca de entrada' }, { k: 'bs', label: 'Boca de salida' }],
       fields: [
         DM('A'), { ...LADO, x: 'B' },
-        { k: 'tipo', t: 'text', label: 'Tipo de obra de arte', x: 'C', sug: ['Tubo circular', 'Tubo HDPE', 'Cajón', 'Losa'] },
+        { k: 'tipo', t: 'text', label: 'Tipo de obra de arte', x: 'C', sug: ['Tubo cemento', 'Tubo HDPE', 'Tubo corrugado acero', 'Cajón', 'Losa', 'Bóveda'] },
         { k: 'dim', t: 'text', label: 'Dimensiones (m)', x: 'D', ph: 'ej. Ø 0.60', num: true },
         { k: 'long', t: 'num', label: 'Longitud', unit: 'm', x: 'E' },
         { sec: 'Muro de boca de entrada' },
@@ -252,7 +252,7 @@ h3.h{margin:18px 2px 8px;font-size:15px;color:var(--mut);text-transform:uppercas
         { k: 'oal', t: 'one', label: '¿Tiene obra de arte longitudinal?', opts: [['si', 'Sí', 'D'], ['no', 'No', 'E']] },
         { k: 'ancho', t: 'num', label: 'Ancho del acceso', unit: 'm', x: 'F' },
         { k: 'material', t: 'one', label: 'Tipo de material', opts: [['granular', 'Granular', 'G'], ['asfalto', 'Asfalto', 'H'], ['otro', 'Otro', 'I']] },
-        { k: 'portonMat', t: 'text', label: 'Portón: material', x: 'J', sug: ['Madera', 'Metal', 'Malla', 'Sin portón'] },
+        { k: 'portonMat', t: 'text', label: 'Portón: material', x: 'J', sug: ['Madera', 'Metal', 'Malla', 'Alambre de púas', 'Sin portón'] },
         { k: 'portonHojas', t: 'num', label: 'Portón: N° de hojas', x: 'K', int: true, sug: ['1', '2'] },
         { k: 'destino', t: 'one', label: 'Acceso a', opts: [['predio', 'Predio', 'L'], ['localidad', 'Localidad', 'M']] },
         { k: 'uso', t: 'many', label: 'Tipo de acceso', opts: [['vehicular', 'Vehicular', 'N'], ['peatonal', 'Peatonal', 'O']] },
@@ -280,15 +280,15 @@ h3.h{margin:18px 2px 8px;font-size:15px;color:var(--mut);text-transform:uppercas
       fields: [
         DMI('A'), DMF('B'), { ...LADO, x: 'C' },
         {
-          k: 'tipo', t: 'one', label: 'Tipo', x: 'D', write: 'key', opts: [
-            ['SA', 'Solera tipo A (SA)'], ['SZ', 'Solera con zarpa (SZ)'], ['SARZ', 'Solera tipo A rebajada con zarpa (SARZ)'],
-            ['CT', 'Cuneta en tierra (CT)'], ['CR', 'Cuneta revestida (CR)'], ['CB', 'Cuneta badén (CB)'],
-            ['FT', 'Foso en tierra (FT)'], ['FR', 'Foso revestido (FR)'],
-            ['CFT', 'Contrafoso en tierra (CFT)'], ['CFR', 'Contrafoso revestido (CFR)'],
-            ['EMB', 'Embudo (EMB)'], ['BAT', 'Bajada de agua en tierra (BAT)'], ['CA', 'Canal (CA)']]
+          k: 'tipo', t: 'one', label: 'Tipo (según simbología de la planilla)', x: 'D', fit: true, opts: [
+            ['SA', 'SA (Solera tipo A)'], ['SZ', 'SZ (Solera con zarpa)'], ['SARZ', 'SARZ (Solera tipo A rebajada con zarpa)'],
+            ['CT', 'CT (Cuneta en tierra)'], ['CR', 'CR (Cuneta revestida)'], ['CB', 'CB (Cuneta badén)'],
+            ['FT', 'FT (Foso en tierra)'], ['FR', 'FR (Foso revestido)'],
+            ['CFT', 'CFT (Contrafoso en tierra)'], ['CFR', 'CFR (Contrafoso revestido)'],
+            ['EMB', 'EMB (Embudo)'], ['BAT', 'BAT (Bajada de agua en tierra)'], ['CA', 'CA (Canal)']]
         },
         { k: 'dim', t: 'text', label: 'Dimensiones (m)', x: 'E', num: true },
-        { k: 'escurr', t: 'one', label: 'Sentido de escurrimiento', x: 'F', write: 'key', opts: [['←', '← Hacia la izquierda'], ['→', 'Hacia la derecha →']] },
+        { k: 'escurr', t: 'one', label: 'Sentido de escurrimiento', x: 'F', write: 'key', big: true, opts: [['←', '← Hacia la izquierda'], ['→', 'Hacia la derecha →']] },
         { k: 'dist', t: 'num', label: 'Distancia promedio al eje', unit: 'm', x: 'H' },
         estadoX('I', 'J', 'K'), DSCN('L'), OBS('M')
       ]
@@ -299,7 +299,7 @@ h3.h{margin:18px 2px 8px;font-size:15px;color:var(--mut);text-transform:uppercas
       page: 49, first: 12, step: 1, per: 38,
       fields: [
         DMI('A'), DMF('B'),
-        { k: 'material', t: 'text', label: 'Material', x: 'C', sug: ['Asfalto', 'Hormigón', 'Granular', 'Tratamiento superficial', 'Adocreto'] },
+        { k: 'material', t: 'text', label: 'Material', x: 'C', sug: ['Asfalto', 'Hormigón', 'Granular', 'Tratamiento superficial', 'Adocreto', 'Suelo natural'] },
         { ...LADO, x: 'D' },
         { k: 'anchoCalz', t: 'num', label: 'Ancho de calzada', unit: 'm', x: 'E' },
         { k: 'anchoBerma', t: 'num', label: 'Ancho de berma', unit: 'm', x: 'F' },
@@ -382,21 +382,21 @@ h3.h{margin:18px 2px 8px;font-size:15px;color:var(--mut);text-transform:uppercas
       id: 'grifo', name: 'Grifos', ico: '🚒', file: 'grifo.xlsx', short: 'Grifo',
       hdr: H('C5', 'C6', 'C7', 'G5', 'G6', 'I6', 'I8'),
       page: 47, first: 12, step: 4, per: 9,
-      fields: [DM('A'), { ...LADO, x: 'B' }, DIST('C'), estadoT('D'), { k: 'camara', t: 'text', label: 'Cámara', x: 'E', sug: SN }, DSCN('G'), OBS('H')]
+      fields: [DM('A'), { ...LADO, x: 'B' }, DIST(['C', 1]), estadoT('D'), { k: 'camara', t: 'text', label: 'Cámara', x: 'E', sug: SN }, DSCN('G'), OBS('H')]
     },
     {
       id: 'lomo', name: 'Lomo de toro', ico: '🐂', file: 'lomo.xlsx', short: 'Lomo de toro',
       hdr: H('C5', 'C6', 'C7', 'G5', 'G6', 'I6', 'I8'),
       page: 47, first: 12, step: 4, per: 9,
-      fields: [DM('A'), { ...LADO, x: 'B' }, DIST('C'), { k: 'ancho', t: 'num', label: 'Ancho', unit: 'm', x: 'D' }, estadoT('E'), DSCN('G'), OBS('H')]
+      fields: [DM('A'), { ...LADO, x: 'B' }, DIST(['C', 1]), { k: 'ancho', t: 'num', label: 'Ancho', unit: 'm', x: 'D' }, estadoT('E'), DSCN('G'), OBS('H')]
     },
     {
       id: 'paradero', name: 'Paraderos de buses', ico: '🚏', file: 'paradero.xlsx', short: 'Paradero',
       hdr: H('C5', 'C6', 'C7', 'G5', 'G6', 'I6', 'I8'),
       page: 47, first: 12, step: 4, per: 9,
       fields: [
-        DM('A'), { ...LADO, x: 'B' }, DIST('C'), estadoT('D'),
-        { k: 'desc', t: 'text', label: 'Descripción', x: 'E', sug: ['Caseta de hormigón', 'Caseta metálica', 'Caseta de madera', 'Solo señal'] },
+        DM('A'), { ...LADO, x: 'B' }, DIST(['C', 1]), estadoT('D'),
+        { k: 'desc', t: 'text', label: 'Descripción', x: ['E', 1], sug: ['Caseta de hormigón', 'Caseta de mampostería', 'Caseta metálica', 'Caseta de madera', 'Solo señal'] },
         { k: 'dim', t: 'text', label: 'Dimensiones (m)', x: 'F', num: true },
         DSCN('G'), OBS('H')
       ]
@@ -624,6 +624,15 @@ h3.h{margin:18px 2px 8px;font-size:15px;color:var(--mut);text-transform:uppercas
       const p = Math.floor(i / type.per), s = i % type.per;
       const r0 = p * P + type.first + s * type.step;
       for (const [col, ro, val] of cellsForItem(type, items[i], i)) ws.getCell(r0 + ro, colNum(col)).value = val;
+      // textos largos en celdas angostas: ajustar al alto de la fila
+      for (const f of type.fields) {
+        if (f.big && f.x) { const c = ws.getCell(r0, colNum(Array.isArray(f.x) ? f.x[0] : f.x)); if (c.value) c.font = Object.assign({}, c.font, { size: 16, bold: true }); }
+        if (!f.fit || !f.x) continue;
+        const c = ws.getCell(r0, colNum(Array.isArray(f.x) ? f.x[0] : f.x));
+        if (typeof c.value !== 'string') continue;
+        c.alignment = Object.assign({}, c.alignment, { wrapText: true, vertical: 'middle', horizontal: 'center' });
+        if (c.value.length > 26) c.font = Object.assign({}, c.font, { size: 8 });
+      }
       // fotos pegadas dentro de la planilla (OAT)
       if (photosOf && type.photos.some(ph => ph.area)) {
         const phs = await photosOf(items[i]);

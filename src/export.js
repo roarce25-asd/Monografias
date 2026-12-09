@@ -135,6 +135,15 @@
       const p = Math.floor(i / type.per), s = i % type.per;
       const r0 = p * P + type.first + s * type.step;
       for (const [col, ro, val] of cellsForItem(type, items[i], i)) ws.getCell(r0 + ro, colNum(col)).value = val;
+      // textos largos en celdas angostas: ajustar al alto de la fila
+      for (const f of type.fields) {
+        if (f.big && f.x) { const c = ws.getCell(r0, colNum(Array.isArray(f.x) ? f.x[0] : f.x)); if (c.value) c.font = Object.assign({}, c.font, { size: 16, bold: true }); }
+        if (!f.fit || !f.x) continue;
+        const c = ws.getCell(r0, colNum(Array.isArray(f.x) ? f.x[0] : f.x));
+        if (typeof c.value !== 'string') continue;
+        c.alignment = Object.assign({}, c.alignment, { wrapText: true, vertical: 'middle', horizontal: 'center' });
+        if (c.value.length > 26) c.font = Object.assign({}, c.font, { size: 8 });
+      }
       // fotos pegadas dentro de la planilla (OAT)
       if (photosOf && type.photos.some(ph => ph.area)) {
         const phs = await photosOf(items[i]);
