@@ -88,7 +88,8 @@
     // merges e imágenes de la primera página
     const merges = (sws.model.merges || []).map(parseRange).filter(m => m && m.r1 >= 1 && m.r2 <= P && m.c1 <= lastCol);
     const imgs = [];
-    for (const im of sws.getImages()) {
+    // sin logo (pedido por Roberto: planillas más livianas). Para volver a ponerlo: type.logo = true
+    if (type.logo) for (const im of sws.getImages()) {
       const tl = im.range.tl;
       if (tl.nativeRow >= P) continue;
       const media = src.getImage(Number(im.imageId));

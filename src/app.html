@@ -247,6 +247,8 @@ async function viewLev(levId){
   const orden=LS.get('orden','dm');
   let shown=filtro?rows.filter(r=>r.kind===filtro):rows.slice();
   if(orden==='dm')shown.sort((a,b)=>{const x=dmOf(a),y=dmOf(b);if(isNaN(x)!==isNaN(y))return isNaN(x)?-1:1;return (y-x)||(b.seq-a.seq);});
+  const LIM=window.__lim&&window.__lim.lev===levId?window.__lim.n:150;
+  const more=shown.length>LIM;shown=shown.slice(0,LIM);
   const list=shown.map(r=>{
     const t=TYPE[r.kind];if(!t)return '';
     const need=t.photos.length,have=Object.keys(r.ph||{}).length;
@@ -262,6 +264,7 @@ async function viewLev(levId){
     <div class="card"><div style="font-weight:800">${closed.length} elementos guardados</div>
       <div class="muted">${[lev.proyecto,lev.ruta&&'Ruta '+lev.ruta,lev.responsable].filter(Boolean).map(esc).join(' · ')||'Toca ✎ para poner proyecto, ruta y tramo'}</div></div>
     ${chips}${rows.length>1?`<div class="filters" id="ord"><span class="muted" style="align-self:center">Ordenar:</span><button class="opt ${orden==='dm'?'on':''}" data-o="dm">Por Dm (mayor arriba)</button><button class="opt ${orden==='hora'?'on':''}" data-o="hora">Últimos registrados</button></div>`:''}${list||'<div class="card muted">Aún no hay elementos. Toca <b>＋ Agregar</b>.</div>'}
+    ${more?`<button class="btn sec" id="more">Mostrar más</button>`:''}
   </main>
   <div class="foot"><div>
     ${rec.length?`<div class="quick">${rec.map(id=>`<button class="btn" data-q="${id}"><b>${TYPE[id].ico}</b>${esc(TYPE[id].short)}</button>`).join('')}</div>`:''}
@@ -270,6 +273,7 @@ async function viewLev(levId){
   root.querySelectorAll('.item').forEach(b=>b.onclick=()=>go(`/l/${levId}/r/${b.dataset.r}`));
   root.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filtro=b.dataset.f||null;viewLev(levId);});
   root.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{LS.set('orden',b.dataset.o);viewLev(levId);});
+  const mb=$('#more');if(mb)mb.onclick=()=>{const y=window.scrollY;window.__lim={lev:levId,n:LIM+300};viewLev(levId).then(()=>window.scrollTo(0,y));};
   root.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>startNew(levId,b.dataset.q,false));
   $('#add').onclick=()=>go(`/l/${levId}/nuevo`);
   $('#hdr').onclick=()=>headerSheet(lev,()=>viewLev(levId));
@@ -506,76 +510,147 @@ const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>r
 const LADO_ORD={I:0,D:1};
 const byDm=(a,b)=>(dmOf(a)-dmOf(b))||((LADO_ORD[a.lado]??2)-(LADO_ORD[b.lado]??2))||(a.seq-b.seq);
 
-async function buildExport(lev,rows,tipos,withPhotos,progress){
-  await loadScript('lib/exceljs.min.js');await loadScript('lib/jszip.min.js');
-  const zip=new JSZip();const errs=[];const used={};let nfotos=0;
+const PART_MB=100; // tamaño máximo de cada .zip de fotos, para no agotar la memoria del celular
+/* foto reducida para pegar dentro del Excel (OAT): 640 px, de sobra para el recuadro impreso */
+async function smallB64(blob,max=640){
+  try{const bmp=await createImageBitmap(blob);const sc=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);if(bmp.close)bmp.close();return {w:c.width,h:c.height,b64:c.toDataURL('image/jpeg',.7)};}
+  catch(e){return {w:1600,h:1200,b64:await blobB64(blob)};}
+}
+/* arma el plan: qué planillas y qué fotos, y si hay que partir las fotos en varios archivos */
+async function planExport(lev,rows,tipos,withPhotos){
   const base=slug(lev.tramo||lev.ruta||lev.proyecto)||'levantamiento';
-  for(let i=0;i<tipos.length;i++){
-    const t=TYPE[tipos[i]];
-    progress(`Preparando ${t.name} (${i+1} de ${tipos.length})…`);
-    const items=rows.filter(r=>r.closed&&r.kind===t.id).sort(byDm);
-    const dms=items.flatMap(r=>[dmOf(r),Number(r.dm2)]).filter(n=>!isNaN(n)&&n>0);
-    const lo=dms.length?Math.min(...dms):'',hi=dms.length?Math.max(...dms):'';
-    const head={proyecto:lev.proyecto,ruta:lev.ruta,tramo:lev.tramo,responsable:lev.responsable,
-      de:lev.de||lo,a:lev.a||hi};
-    try{
-      const tpl=await (await fetch('plantillas/'+t.file)).arrayBuffer();
-      const photosOf=async it=>{const out=[];for(const p of await dbBy('photos','rowId',it.id))out.push({slot:p.slot||'foto',w:p.w||1600,h:p.h||1200,base64:await blobB64(p.blob)});return out;};
-      const buf=await MonoExport.fillTemplate(ExcelJS,tpl,t,head,items,photosOf);
-      zip.file(`Monografia_${slug(t.name)}_${base}${head.de!==''?`_${head.de}-${head.a}`:''}.xlsx`,buf);
-    }catch(e){errs.push(t.name+': '+e.message);}
-    if(withPhotos){
+  const fecha=stamp(Date.now()).slice(0,8);
+  const photos=[];const used={};
+  if(withPhotos){
+    for(const id of tipos){
+      const items=rows.filter(r=>r.closed&&r.kind===id).sort(byDm);
       for(const it of items)for(const p of (await dbBy('photos','rowId',it.id)).sort((a,b)=>a.ts-b.ts)){
         let n='IMG_'+stamp(p.ts),k=n;used[n]=(used[n]||0)+1;if(used[n]>1)k=n+'_'+used[n];
-        zip.file('fotos/'+k+'.jpg',p.blob);nfotos++;
+        photos.push({id:p.id,name:k+'.jpg',size:p.blob?p.blob.size:0,tipo:id,dm:it[TYPE[id].dmKey]});
       }
     }
-    await new Promise(r=>setTimeout(r,0));
+  }
+  const total=photos.reduce((a,p)=>a+p.size,0);
+  if(total<=PART_MB*1048576)return {base,fecha,total,parts:[{kind:'todo',photos,name:`Monografias_${base}_${fecha}.zip`}]};
+  const parts=[{kind:'excel',photos:[],name:`Monografias_${base}_${fecha}_planillas.zip`}];
+  let cur=null;
+  for(const p of photos){if(!cur||cur.bytes+p.size>PART_MB*1048576){cur={kind:'fotos',photos:[],bytes:0};parts.push(cur);}cur.photos.push(p);cur.bytes+=p.size;}
+  const nf=parts.length-1;
+  parts.slice(1).forEach((q,i)=>{q.name=`Monografias_${base}_${fecha}_fotos_${i+1}de${nf}.zip`;q.label=`Fotos ${i+1} de ${nf}`;});
+  return {base,fecha,total,parts};
+}
+async function buildPart(lev,rows,tipos,plan,part,progress){
+  await loadScript('lib/jszip.min.js');
+  const zip=new JSZip();const errs=[];
+  if(part.kind!=='fotos'){
+    await loadScript('lib/exceljs.min.js');
+    for(let i=0;i<tipos.length;i++){
+      const t=TYPE[tipos[i]];
+      progress(`Planilla ${t.name} (${i+1} de ${tipos.length})…`);
+      const items=rows.filter(r=>r.closed&&r.kind===t.id).sort(byDm);
+      const dms=items.flatMap(r=>[dmOf(r),Number(r.dm2)]).filter(n=>!isNaN(n)&&n>0);
+      let lo='',hi='';for(const n of dms){if(lo===''||n<lo)lo=n;if(hi===''||n>hi)hi=n;}
+      const head={proyecto:lev.proyecto,ruta:lev.ruta,tramo:lev.tramo,responsable:lev.responsable,de:lev.de||lo,a:lev.a||hi};
+      try{
+        const tpl=await (await fetch('plantillas/'+t.file)).arrayBuffer();
+        const photosOf=async it=>{const out=[];for(const p of await dbBy('photos','rowId',it.id)){const sm=await smallB64(p.blob);out.push({slot:p.slot||'foto',w:sm.w,h:sm.h,base64:sm.b64});}return out;};
+        const buf=await MonoExport.fillTemplate(ExcelJS,tpl,t,head,items,t.photos.some(x=>x.area)?photosOf:null);
+        zip.file(`Monografia_${slug(t.name)}_${plan.base}${head.de!==''?`_${head.de}-${head.a}`:''}.xlsx`,buf);
+      }catch(e){errs.push(t.name+': '+e.message);}
+      await new Promise(r=>setTimeout(r,0));
+    }
+  }
+  for(let i=0;i<part.photos.length;i++){
+    const ph=part.photos[i];
+    if(i%25===0)progress(`Fotos ${i+1} de ${part.photos.length}…`);
+    const rec=await dbGet('photos',ph.id);if(rec&&rec.blob)zip.file('fotos/'+ph.name,rec.blob);
   }
   progress('Comprimiendo…');
   const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
-  const fecha=stamp(Date.now()).slice(0,8);
-  return {name:`Monografias_${base}_${fecha}.zip`,blob,errs,nfotos};
+  return {blob,errs};
 }
+/* entregar un archivo: compartir si el teléfono lo permite (iPhone), si no, descargar */
+async function deliver(blob,name){
+  const file=new File([blob],name,{type:'application/zip'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:name});return 'shared';}catch(e){if(e.name==='AbortError')return 'cancel';}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},8000);
+  return 'downloaded';
+}
+const SEND_HELP=`<div style="font-weight:800;margin-top:6px">Para mandarlo:</div>
+  <div class="card" style="margin-top:8px"><b>Drive:</b> abre Drive → <b>＋</b> → <b>Subir</b> → <b>Descargas</b> → elige el archivo. Sin señal queda en cola y se sube solo después.</div>
+  <div class="card"><b>WhatsApp:</b> en el chat → <b>📎 Adjuntar</b> → <b>Documento</b> → elige el archivo.</div>
+  <div class="card"><b>Correo:</b> adjuntar → <b>Descargas</b> → elige el archivo.</div>`;
+const MB=b=>Math.max(1,Math.round(b/1048576))+' MB';
 
 function exportSheet(lev,rows,done){
   const counts={};rows.filter(r=>r.closed).forEach(r=>counts[r.kind]=(counts[r.kind]||0)+1);
-  const ids=Object.keys(counts).filter(id=>TYPE[id]);
+  const ids=TYPES.map(t=>t.id).filter(id=>counts[id]);
   const drafts=rows.filter(r=>!r.closed).length;
   if(!ids.length){toast('No hay elementos guardados para exportar',true);return;}
   const s=sheet(`<h2>Exportar</h2>
     <div class="muted" style="margin-bottom:10px">Se arma una planilla Excel por tipo, con el formato original.${drafts?` Los ${drafts} borradores sin guardar no se incluyen.`:''}</div>
     ${ids.map(id=>`<label class="chk"><input type="checkbox" data-tipo="${id}" checked> ${TYPE[id].ico} ${esc(TYPE[id].name)} <span class="muted" style="margin-left:auto">${counts[id]}</span></label>`).join('')}
     <label class="chk" style="margin-top:10px;background:var(--soft)"><input type="checkbox" id="wp" checked> Incluir fotos (carpeta "fotos")</label>
-    <div class="hint">Las fotos van como IMG_AAAAMMDD_HHMMSS.jpg. En obras de arte transversales, además quedan pegadas dentro del Excel.</div>
+    <div class="hint">Las fotos van como IMG_AAAAMMDD_HHMMSS.jpg. En obras de arte transversales, además quedan pegadas dentro del Excel. Si son muchas, se separan en varios archivos.</div>
     <div class="gridb"><button class="btn" data-go>Exportar</button><button class="btn sec" data-x>Cerrar</button></div>
     <div class="hint" id="msg" style="font-size:15px;font-weight:700"></div>`);
-  const msg=t=>{$('#msg',s.el).textContent=t;};
+  const msg=t=>{const m=$('#msg',s.el);if(m)m.textContent=t;};
   s.el.querySelector('[data-x]').onclick=s.close;
   s.el.querySelector('[data-go]').onclick=async()=>{
     const tipos=[...s.el.querySelectorAll('[data-tipo]')].filter(c=>c.checked).map(c=>c.dataset.tipo);
     if(!tipos.length){toast('Marca al menos un tipo',true);return;}
     const btn=s.el.querySelector('[data-go]');btn.disabled=true;
     try{
-      const out=await buildExport(lev,rows,tipos,$('#wp',s.el).checked,msg);
-      const file=new File([out.blob],out.name,{type:'application/zip'});
-      let ok=false;
-      if(navigator.canShare&&navigator.canShare({files:[file]})){
-        try{await navigator.share({files:[file],title:out.name});ok=true;}catch(e){if(e.name==='AbortError'){msg('');btn.disabled=false;return;}}
+      msg('Revisando fotos…');
+      const plan=await planExport(lev,rows,tipos,$('#wp',s.el).checked);
+      const markDone=async()=>{lev.lastExport=Date.now();lev.updated=Math.min(lev.updated,lev.lastExport);await dbPut('levs',lev);};
+      if(plan.parts.length===1){
+        const part=plan.parts[0];
+        const out=await buildPart(lev,rows,tipos,plan,part,msg);
+        const r=await deliver(out.blob,part.name);
+        if(r==='cancel'){msg('');btn.disabled=false;return;}
+        await markDone();s.close();done();
+        if(out.errs.length)toast('Ojo, no salió: '+out.errs.join('; '),true);
+        if(r==='shared'){toast('Exportado ✓');return;}
+        const h=sheet(`<h2>✓ Guardado en Descargas</h2>
+          <div class="card" style="margin-top:10px"><b>${esc(part.name)}</b><div class="muted">${tipos.length} planilla(s)${part.photos.length?' · '+part.photos.length+' fotos':''}</div></div>
+          ${SEND_HELP}<div class="gridb"><button class="btn" data-x>Entendido</button></div>`);
+        h.el.querySelector('[data-x]').onclick=h.close;
+        return;
       }
-      if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(out.blob);a.download=out.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);}
-      lev.lastExport=Date.now();lev.updated=Math.min(lev.updated,lev.lastExport);await dbPut('levs',lev);
-      s.close();done();
-      if(out.errs.length)toast('Ojo, no salió: '+out.errs.join('; '),true);
-      if(ok){toast('Exportado ✓');return;}
-      const h=sheet(`<h2>✓ Guardado en Descargas</h2>
-        <div class="card" style="margin-top:10px"><b>${esc(out.name)}</b><div class="muted">${tipos.length} planilla(s)${out.nfotos?' · '+out.nfotos+' fotos':''}</div></div>
-        <div style="font-weight:800;margin-top:6px">Para mandarlo:</div>
-        <div class="card" style="margin-top:8px"><b>Drive:</b> abre Drive → <b>＋</b> → <b>Subir</b> → <b>Descargas</b> → elige el archivo. Sin señal queda en cola y se sube solo después.</div>
-        <div class="card"><b>WhatsApp:</b> en el chat → <b>📎 Adjuntar</b> → <b>Documento</b> → elige el archivo.</div>
-        <div class="card"><b>Correo:</b> adjuntar → <b>Descargas</b> → elige el archivo.</div>
-        <div class="gridb"><button class="btn" data-x>Entendido</button></div>`);
+      // levantamiento grande: varios archivos, uno por toque
+      s.close();
+      const nf=plan.parts.length-1;
+      const h=sheet(`<h2>Exportar en ${plan.parts.length} archivos</h2>
+        <div class="muted">Hay ${plan.parts.reduce((a,p)=>a+p.photos.length,0)} fotos (${MB(plan.total)}). Para que el teléfono no se quede sin memoria, se entregan por separado: primero las planillas y luego las fotos en ${nf} partes. Toca cada uno.</div>
+        <div class="gridb"><button class="btn acc" id="all">⬇ Descargar todos, uno tras otro</button></div>
+        <div class="gridb" id="parts">${plan.parts.map((p,i)=>`<button class="btn ${i?'sec':''}" data-p="${i}">${i===0?'📊 Planillas Excel':`🖼️ ${p.label} · ${p.photos.length} fotos · ${MB(p.bytes)}`}</button>`).join('')}</div>
+        <div class="hint" id="msg2" style="font-size:15px;font-weight:700"></div>
+        ${SEND_HELP}<div class="gridb"><button class="btn sec" data-x>Cerrar</button></div>`);
+      const msg2=t=>{const m=$('#msg2',h.el);if(m)m.textContent=t;};
+      const doneSet=new Set();let busy=false;
       h.el.querySelector('[data-x]').onclick=h.close;
+      h.onclose=()=>done();
+      const run=async b=>{
+        if(busy)return;busy=true;b.disabled=true;
+        try{
+          const part=plan.parts[+b.dataset.p];
+          const out=await buildPart(lev,rows,tipos,plan,part,msg2);
+          const r=await deliver(out.blob,part.name);
+          if(r!=='cancel'){doneSet.add(b.dataset.p);b.textContent='✓ '+b.textContent.replace(/^✓ /,'');b.classList.add('sec');msg2('Listo: '+part.name);}
+          else msg2('');
+          if(out.errs.length)toast('Ojo, no salió: '+out.errs.join('; '),true);
+          if(doneSet.size===plan.parts.length)await markDone();
+        }catch(e){msg2('Error: '+e.message);}
+        b.disabled=false;busy=false;
+      };
+      h.el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>run(b));
+      h.el.querySelector('#all').onclick=async()=>{
+        for(const b of h.el.querySelectorAll('[data-p]')){if(doneSet.has(b.dataset.p))continue;await run(b);await new Promise(r=>setTimeout(r,1500));}
+      };
     }catch(e){msg('Error al exportar: '+e.message);btn.disabled=false;}
   };
 }
