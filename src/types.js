@@ -57,8 +57,8 @@
         { k: 'dim', t: 'text', label: 'Dimensiones de la placa (m)', x: 'E', ph: 'ej. 0.60 x 0.60', num: true },
         { k: 'npostes', t: 'num', label: 'Sustentación: N° de postes', x: 'H', int: true, sug: ['1', '2'] },
         { k: 'matpostes', t: 'text', label: 'Sustentación: material', x: 'I', sug: ['Acero', 'Madera', 'Hormigón'] },
-        { ...estadoT('J', 'estplaca', 'Estado de conservación de la placa'), write: 'key' },
-        { ...estadoT('K', 'estpostes', 'Estado de conservación de los postes'), write: 'key' },
+        estadoT('J', 'estplaca', 'Estado de conservación de la placa'),
+        estadoT('K', 'estpostes', 'Estado de conservación de los postes'),
         DIST('L'), DSCN('M'), OBS('N')
       ]
     },
@@ -191,7 +191,7 @@
             ['EMB', 'Embudo (EMB)'], ['BAT', 'Bajada de agua en tierra (BAT)'], ['CA', 'Canal (CA)']]
         },
         { k: 'dim', t: 'text', label: 'Dimensiones (m)', x: 'E', num: true },
-        { k: 'escurr', t: 'text', label: 'Escurrimiento', x: 'F', sug: ['Sí', 'No'] },
+        { k: 'escurr', t: 'one', label: 'Sentido de escurrimiento', x: 'F', write: 'key', opts: [['←', '← Hacia la izquierda'], ['→', 'Hacia la derecha →']] },
         { k: 'dist', t: 'num', label: 'Distancia promedio al eje', unit: 'm', x: 'H' },
         estadoX('I', 'J', 'K'), DSCN('L'), OBS('M')
       ]
@@ -206,7 +206,7 @@
         { ...LADO, x: 'D' },
         { k: 'anchoCalz', t: 'num', label: 'Ancho de calzada', unit: 'm', x: 'E' },
         { k: 'anchoBerma', t: 'num', label: 'Ancho de berma', unit: 'm', x: 'F' },
-        { k: 'anchoLC', t: 'num', label: 'Ancho eje a LC', unit: 'm', x: 'G' },
+        { k: 'anchoLC', t: 'num', label: 'Ancho del eje a la línea de cerco', unit: 'm', x: 'G' },
         { k: 'anchoAcera', t: 'num', label: 'Ancho de acera', unit: 'm', x: 'H' },
         { k: 'desnivel', t: 'num', label: 'Desnivel', unit: 'm', x: 'I' },
         estadoX('J', 'K', 'L'), DSCN('M'), OBS('N')
@@ -376,64 +376,6 @@
         { k: 'dim', t: 'text', label: 'Dimensiones (m)', x: 'D', num: true },
         { k: 'material', t: 'one', label: 'Material', opts: [['hormigon', 'Hormigón', 'E'], ['plastico', 'Plástico', 'F'], ['madera', 'Madera', 'G'], ['metal', 'Metal', 'H']] },
         DIST('I'), DSCN('J'), OBS('K')
-      ]
-    },
-    {
-      id: 'puente', name: 'Puentes', ico: '🌉', file: 'puente.xlsx', short: 'Puente', form: true,
-      hdr: { proyecto: 'D6', de: 'K6', a: 'K7' },
-      page: 112, first: 1, step: 112, per: 1, dmKey: 'km',
-      fields: [
-        { k: 'nombre', t: 'text', label: 'Nombre del puente', x: 'E12', req: true },
-        { k: 'km', t: 'num', label: 'Ubicación (Km)', x: 'D15', req: true },
-        { k: 'codDV', t: 'text', label: 'Código D.V.', x: 'K12' },
-        { k: 'tipo', t: 'text', label: 'Tipo de puente', x: 'E13', sug: ['Hormigón armado', 'Vigas de acero', 'Madera', 'Mixto'] },
-        { k: 'ruta', t: 'text', label: 'De la ruta', x: 'G15' },
-        { k: 'rol', t: 'text', label: 'Rol', x: 'D17' },
-        { k: 'sobre', t: 'text', label: 'Sobre río / estero', x: 'G17' },
-        { k: 'region', t: 'text', label: 'Región', x: 'D19' },
-        { k: 'provincia', t: 'text', label: 'Provincia', x: 'G19' },
-        { k: 'comuna', t: 'text', label: 'Comuna', x: 'L19' },
-        { sec: 'Geometría' },
-        { k: 'longTotal', t: 'num', label: 'Longitud total', unit: 'm', x: 'D21' },
-        { k: 'anchoPas', t: 'num', label: 'Ancho de pasillos', unit: 'm', x: 'G21' },
-        { k: 'luzMayor', t: 'num', label: 'Luz mayor', unit: 'm', x: 'J21' },
-        { k: 'nVigas', t: 'num', label: 'N° de vigas', x: 'M21', int: true },
-        { k: 'anchoTotal', t: 'num', label: 'Ancho total', unit: 'm', x: 'D23' },
-        { k: 'anchoCalz', t: 'num', label: 'Ancho de calzada', unit: 'm', x: 'G23' },
-        { k: 'nTramos', t: 'num', label: 'Número de tramos', x: 'J23', int: true },
-        { k: 'nCepas', t: 'num', label: 'Número de cepas', x: 'M23', int: true },
-        { k: 'galibo', t: 'num', label: 'Gálibo', unit: 'm', x: 'D27' },
-        { k: 'espLosa', t: 'num', label: 'Espesor de losa', unit: 'm', x: 'G27' },
-        { k: 'carpeta', t: 'text', label: 'Tipo de carpeta', x: 'J27', sug: ['Asfalto', 'Hormigón', 'Madera'] },
-        { k: 'esviaje', t: 'text', label: 'Tiene esviaje', x: 'M27', sug: SN },
-        { k: 'fluvial', t: 'text', label: 'Obra fluvial', x: 'D29' },
-        { k: 'transito', t: 'text', label: 'Tránsito', x: 'G29' },
-        { k: 'dano', t: 'text', label: 'Grado de daño', x: 'J29' },
-        { k: 'capacidad', t: 'text', label: 'Capacidad del puente', x: 'M29' },
-        { sec: 'Antecedentes' },
-        { k: 'fechaCons', t: 'text', label: 'Fecha de construcción', x: 'E68' },
-        { k: 'constructor', t: 'text', label: 'Constructor', x: 'J68' },
-        { k: 'proyectistas', t: 'text', label: 'Proyectistas', x: 'E71' },
-        { sec: 'Tránsito' },
-        { k: 'autos', t: 'num', label: 'Autos', x: 'C77' },
-        { k: 'camionetas', t: 'num', label: 'Camionetas', x: 'E77' },
-        { k: 'camSimples', t: 'num', label: 'Camiones simples', x: 'G77' },
-        { k: 'camTrailer', t: 'num', label: 'Camiones tráiler', x: 'I77' },
-        { k: 'buses', t: 'num', label: 'Buses', x: 'K77' },
-        { k: 'tmda', t: 'num', label: 'T.M.D.A. (pasadas por día)', x: 'E81' },
-        { k: 'tmdaAno', t: 'text', label: 'T.M.D.A. del año', x: 'H81' },
-        { k: 'corte', t: 'text', label: 'Hubo corte en los años', x: 'K81' },
-        { sec: 'Materiales (A = acero, M = madera, HA = hormigón armado…)' },
-        { k: 'matPiso', t: 'text', label: 'Piso', x: 'D87', sug: ['A', 'M', 'HA'] },
-        { k: 'matVigas', t: 'text', label: 'Vigas', x: 'F87', sug: ['A', 'M', 'HA'] },
-        { k: 'matEstribos', t: 'text', label: 'Estribos', x: 'H87', sug: ['A', 'M', 'HA'] },
-        { k: 'matCepas', t: 'text', label: 'Cepas', x: 'J87', sug: ['A', 'M', 'HA'] },
-        { k: 'matFund', t: 'text', label: 'Fundaciones', x: 'L87', sug: ['A', 'M', 'HA'] },
-        { sec: 'Descripción' },
-        { k: 'descFund', t: 'area', label: 'Descripción de fundaciones', x: 'F90' },
-        { k: 'alternativa', t: 'area', label: 'Alternativa existente', x: 'C94' },
-        { k: 'planos', t: 'area', label: 'Planos existentes', x: 'C99' },
-        { k: 'diagnostico', t: 'area', label: 'Breve diagnóstico de su estado', x: 'C104' }
       ]
     }
   ];
