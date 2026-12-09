@@ -805,9 +805,9 @@ async function viewLev(levId){
   const pend=lev.updated>(lev.lastExport||0)&&closed.length;
   const counts={};rows.forEach(r=>counts[r.kind]=(counts[r.kind]||0)+1);
   if(filtro&&!counts[filtro])filtro=null;
-  const orden=LS.get('orden','dm'),asc=(lev.sentido||'asc')==='asc';
+  const orden=LS.get('orden','dm');
   let shown=filtro?rows.filter(r=>r.kind===filtro):rows.slice();
-  if(orden==='dm')shown.sort((a,b)=>{const x=dmOf(a),y=dmOf(b);if(isNaN(x)!==isNaN(y))return isNaN(x)?-1:1;return (asc?(y-x):(x-y))||(b.seq-a.seq);});
+  if(orden==='dm')shown.sort((a,b)=>{const x=dmOf(a),y=dmOf(b);if(isNaN(x)!==isNaN(y))return isNaN(x)?-1:1;return (y-x)||(b.seq-a.seq);});
   const list=shown.map(r=>{
     const t=TYPE[r.kind];if(!t)return '';
     const need=t.photos.length,have=Object.keys(r.ph||{}).length;
@@ -822,7 +822,7 @@ async function viewLev(levId){
     ${pend?'<div class="warn">⚠ Hay cambios sin exportar. Exporta seguido para respaldar.</div>':''}
     <div class="card"><div style="font-weight:800">${closed.length} elementos guardados</div>
       <div class="muted">${[lev.proyecto,lev.ruta&&'Ruta '+lev.ruta,lev.responsable].filter(Boolean).map(esc).join(' · ')||'Toca ✎ para poner proyecto, ruta y tramo'}</div></div>
-    ${chips}${rows.length>1?`<div class="filters" id="ord"><span class="muted" style="align-self:center">Ordenar:</span><button class="opt ${orden==='dm'?'on':''}" data-o="dm">Por Dm (${asc?'mayor':'menor'} arriba)</button><button class="opt ${orden==='hora'?'on':''}" data-o="hora">Últimos registrados</button></div>`:''}${list||'<div class="card muted">Aún no hay elementos. Toca <b>＋ Agregar</b>.</div>'}
+    ${chips}${rows.length>1?`<div class="filters" id="ord"><span class="muted" style="align-self:center">Ordenar:</span><button class="opt ${orden==='dm'?'on':''}" data-o="dm">Por Dm (mayor arriba)</button><button class="opt ${orden==='hora'?'on':''}" data-o="hora">Últimos registrados</button></div>`:''}${list||'<div class="card muted">Aún no hay elementos. Toca <b>＋ Agregar</b>.</div>'}
   </main>
   <div class="foot"><div>
     ${rec.length?`<div class="quick">${rec.map(id=>`<button class="btn" data-q="${id}"><b>${TYPE[id].ico}</b>${esc(TYPE[id].short)}</button>`).join('')}</div>`:''}
@@ -862,14 +862,10 @@ function headerSheet(lev,done,isNew){
     ${f('proyecto','Proyecto','Estudio de Ingeniería…')}${f('ruta','Ruta','ej. D-377-E')}${f('tramo','Tramo','ej. Tramo 1')}${f('responsable','Responsable','')}
     <div class="inrow"><div style="flex:1">${f('de','De Dm','automático','numeric')}</div><div style="flex:1">${f('a','A Dm','automático','numeric')}</div></div>
     <div class="hint">Si dejas De/A Dm vacíos, cada planilla usa el primer y último Dm de sus elementos.</div>
-    <label class="l">Sentido de avance</label>
-    <div class="seg" id="sent">${[['asc','Dm creciente ↑'],['desc','Dm decreciente ↓']].map(o=>`<button type="button" class="opt ${(lev.sentido||'asc')===o[0]?'on':''}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>
-    <div class="hint">Las planillas se ordenan por Dm en este sentido. Si te faltó un elemento y lo tomas otro día, queda en su lugar.</div>
+    <div class="hint">Al exportar, cada planilla se ordena por Dm en el sentido de avance de la ruta (Dm creciente), así un elemento tomado otro día queda en su lugar.</div>
     <div class="gridb"><button class="btn" data-ok>Guardar</button>${isNew?'':'<button class="btn bad" data-del>Eliminar levantamiento</button>'}</div>`);
-  let sent=lev.sentido||'asc';
-  s.el.querySelector('#sent').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;sent=b.dataset.v;s.el.querySelectorAll('#sent .opt').forEach(x=>x.classList.toggle('on',x===b));};
   s.el.querySelector('[data-ok]').onclick=async()=>{
-    s.el.querySelectorAll('input[data-k]').forEach(i=>lev[i.dataset.k]=i.value.trim());lev.sentido=sent;
+    s.el.querySelectorAll('input[data-k]').forEach(i=>lev[i.dataset.k]=i.value.trim());
     lev.updated=Date.now();await dbPut('levs',lev);s.close();done();
   };
   const d=s.el.querySelector('[data-del]');
@@ -1067,7 +1063,9 @@ async function processPhoto(file){
 /* ================== EXPORTAR ================== */
 function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[data-src="${src}"]`))return res();const s=document.createElement('script');s.src=src;s.dataset.src=src;s.onload=res;s.onerror=()=>rej(new Error('no se pudo cargar '+src));document.head.appendChild(s);});}
 const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b);});
-const byDm=asc=>(a,b)=>(asc?dmOf(a)-dmOf(b):dmOf(b)-dmOf(a))||(a.seq-b.seq);
+/* orden de exportación: Dm creciente (sentido de avance); mismo Dm → izquierda antes que derecha */
+const LADO_ORD={I:0,D:1};
+const byDm=(a,b)=>(dmOf(a)-dmOf(b))||((LADO_ORD[a.lado]??2)-(LADO_ORD[b.lado]??2))||(a.seq-b.seq);
 
 async function buildExport(lev,rows,tipos,withPhotos,progress){
   await loadScript('lib/exceljs.min.js');await loadScript('lib/jszip.min.js');
@@ -1076,12 +1074,11 @@ async function buildExport(lev,rows,tipos,withPhotos,progress){
   for(let i=0;i<tipos.length;i++){
     const t=TYPE[tipos[i]];
     progress(`Preparando ${t.name} (${i+1} de ${tipos.length})…`);
-    const asc=(lev.sentido||'asc')==='asc';
-    const items=rows.filter(r=>r.closed&&r.kind===t.id).sort(byDm(asc));
+    const items=rows.filter(r=>r.closed&&r.kind===t.id).sort(byDm);
     const dms=items.flatMap(r=>[dmOf(r),Number(r.dm2)]).filter(n=>!isNaN(n)&&n>0);
     const lo=dms.length?Math.min(...dms):'',hi=dms.length?Math.max(...dms):'';
     const head={proyecto:lev.proyecto,ruta:lev.ruta,tramo:lev.tramo,responsable:lev.responsable,
-      de:lev.de||(asc?lo:hi),a:lev.a||(asc?hi:lo)};
+      de:lev.de||lo,a:lev.a||hi};
     try{
       const tpl=await (await fetch('plantillas/'+t.file)).arrayBuffer();
       const photosOf=async it=>{const out=[];for(const p of await dbBy('photos','rowId',it.id))out.push({slot:p.slot||'foto',w:p.w||1600,h:p.h||1200,base64:await blobB64(p.blob)});return out;};
