@@ -105,6 +105,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 const hhmmss=ts=>{const d=new Date(ts);return pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())};
 const stamp=ts=>{const d=new Date(ts);return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+hhmmss(ts)};
+const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const dayLabel=k=>{const [y,m,d]=k.split('-').map(Number);const s=new Date(y,m-1,d).toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});return s.charAt(0).toUpperCase()+s.slice(1);};
+const dayShort=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es-CL',{weekday:'short',day:'numeric',month:'short'});};
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
 const slug=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40);
 const root=$('#app');
@@ -147,6 +150,11 @@ async function migrate(){
     if(ch)await dbPut('rows',r);
   }
   LS.set('migr3',true);
+}
+async function migrateDays(){
+  if(LS.get('migr4',false))return;
+  for(const r of await dbAll('rows'))if(!r.dia){r.dia=dayKey(r.seq||r.updated||Date.now());await dbPut('rows',r);}
+  LS.set('migr4',true);
 }
 
 /* ================== tipos ================== */
@@ -205,27 +213,29 @@ async function doRoute(){
   if(onLeave){const f=onLeave;onLeave=null;await f();}
   const p=location.hash.slice(1).split('/').filter(Boolean);
   if(!p.length)return viewHome();
-  if(p[0]==='l'&&p.length===2)return viewLev(p[1]);
-  if(p[0]==='l'&&p[2]==='nuevo')return viewPicker(p[1]);
+  if(p[0]==='l'&&p.length===2)return viewProject(p[1]);
+  if(p[0]==='l'&&p[2]==='d'&&p[3]&&p.length===4)return viewLev(p[1],p[3]);
+  if(p[0]==='l'&&p[2]==='d'&&p[4]==='nuevo')return viewPicker(p[1],p[3]);
+  if(p[0]==='l'&&p[2]==='d'&&p[4]==='r'&&p[5])return viewRow(p[1],p[5]);
   if(p[0]==='l'&&p[2]==='r'&&p[3])return viewRow(p[1],p[3]);
   swap('/');
 }
 
-/* ================== INICIO: levantamientos ================== */
+/* ================== INICIO: proyectos ================== */
 async function viewHome(){
   window.__flush=null;
   const levs=(await dbAll('levs')).sort((a,b)=>b.updated-a.updated);
   const rows=await dbAll('rows');
   const cards=levs.map(l=>{
     const rs=rows.filter(r=>r.levId===l.id&&r.closed);
-    const tipos=[...new Set(rs.map(r=>r.kind))].map(id=>TYPE[id]?TYPE[id].ico:'').join(' ');
-    const pend=l.updated>(l.lastExport||0)&&rs.length;
-    return `<button class="item" data-id="${l.id}"><div class="ico">📋</div><div class="bd"><div class="a"><span>${esc(l.tramo||l.proyecto||'Levantamiento sin nombre')}</span><span>${rs.length}</span></div>
-      <div class="b">${l.ruta?'Ruta '+esc(l.ruta)+' · ':''}${tipos||'sin elementos'}</div>
-      ${pend?'<span class="tag w">cambios sin exportar</span>':(rs.length?'<span class="tag">exportado ✓</span>':'')}</div></button>`;}).join('');
+    const dias=new Set(rs.map(r=>r.dia)).size;
+    const pend=pendingDays(l,rows.filter(r=>r.levId===l.id)).length;
+    return `<button class="item" data-id="${l.id}"><div class="ico">📁</div><div class="bd"><div class="a"><span>${esc(l.proyecto||l.tramo||'Proyecto sin nombre')}</span><span>${rs.length}</span></div>
+      <div class="b">${[l.ruta&&'Ruta '+l.ruta,l.tramo].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}${dias?` · ${dias} día${dias>1?'s':''}`:''}</div>
+      ${pend?`<span class="tag w">${pend} día${pend>1?'s':''} sin exportar</span>`:(rs.length?'<span class="tag">exportado ✓</span>':'')}</div></button>`;}).join('');
   setView(`<div class="top"><h1>Monografías de terreno</h1></div>
-  <main>${cards||'<div class="card muted">Todavía no hay levantamientos. Crea uno para empezar (uno por tramo o por día, como te acomode).</div>'}</main>
-  <div class="foot"><div><button class="btn" id="new">＋ Nuevo levantamiento</button></div></div>`);
+  <main><h3 class="h">Proyectos</h3>${cards||'<div class="card muted">Todavía no hay proyectos. Crea uno para empezar; adentro se ordena por días.</div>'}</main>
+  <div class="foot"><div><button class="btn" id="new">＋ Nuevo proyecto</button></div></div>`);
   root.querySelectorAll('.item').forEach(b=>b.onclick=()=>go('/l/'+b.dataset.id));
   $('#new').onclick=async()=>{
     const last=levs[0]||{};
@@ -234,20 +244,62 @@ async function viewHome(){
   };
 }
 
-/* ================== LEVANTAMIENTO: elementos de todos los tipos ================== */
-let filtro=null;
-async function viewLev(levId){
+/* días con cambios sin exportar */
+function pendingDays(lev,rows){
+  const exp=lev.exp||{};const last={};
+  for(const r of rows){if(!r.closed)continue;last[r.dia]=Math.max(last[r.dia]||0,r.updated||0);}
+  return Object.keys(last).filter(d=>last[d]>(exp[d]||0));
+}
+
+/* ================== PROYECTO: índice por días ================== */
+async function viewProject(levId){
   window.__flush=null;
   const lev=await dbGet('levs',levId);if(!lev)return swap('/');
-  const rows=(await dbBy('rows','levId',levId)).sort((a,b)=>b.seq-a.seq);
+  const rows=await dbBy('rows','levId',levId);
+  const hoy=dayKey(Date.now());
+  const byDay={};for(const r of rows){(byDay[r.dia]=byDay[r.dia]||[]).push(r);}
+  const pend=new Set(pendingDays(lev,rows));
+  const dias=Object.keys(byDay).sort().reverse();
+  const closedAll=rows.filter(r=>r.closed);
+  const card=d=>{const rs=byDay[d]||[];const c=rs.filter(r=>r.closed);const nph=c.reduce((a,r)=>a+Object.keys(r.ph||{}).length,0);
+    const tipos=[...new Set(c.map(r=>r.kind))].map(id=>TYPE[id]?TYPE[id].ico:'').join(' ');
+    const dms=c.map(dmOf).filter(n=>!isNaN(n));
+    return `<button class="item" data-d="${d}"><div class="ico">📅</div><div class="bd"><div class="a"><span>${esc(dayLabel(d))}${d===hoy?' (hoy)':''}</span><span>${c.length}</span></div>
+      <div class="b">${dms.length?`Dm ${Math.min(...dms)} – ${Math.max(...dms)} · `:''}${nph} fotos ${tipos?'· '+tipos:''}</div>
+      ${pend.has(d)?'<span class="tag w">sin exportar</span>':(c.length?'<span class="tag">exportado ✓</span>':'')}${rs.length>c.length?'<span class="tag w">borrador</span>':''}</div></button>`;};
+  setView(`<div class="top"><button class="ib" id="back">←</button><h1>${esc(lev.proyecto||lev.tramo||'Proyecto')}</h1>
+    <button class="ib" id="hdr" title="Datos del proyecto">✎</button><button class="ib" id="exp" title="Exportar proyecto completo">⬆</button></div>
+  <main>
+    ${pend.size?`<div class="warn">⚠ ${pend.size} día${pend.size>1?'s':''} con cambios sin exportar. Exporta cada día al terminar la jornada.</div>`:''}
+    <div class="card"><div style="font-weight:800">${closedAll.length} elementos en ${Object.keys(byDay).length} día${Object.keys(byDay).length===1?'':'s'}</div>
+      <div class="muted">${[lev.ruta&&'Ruta '+lev.ruta,lev.tramo,lev.responsable].filter(Boolean).map(esc).join(' · ')||'Toca ✎ para poner proyecto, ruta y tramo'}</div></div>
+    <h3 class="h">Días de terreno</h3>
+    ${dias.length?dias.map(card).join(''):'<div class="card muted">Aún no hay días. Toca <b>Empezar hoy</b>.</div>'}
+    ${closedAll.length?`<div class="hint" style="margin-top:10px">⬆ arriba exporta las planillas del <b>proyecto completo</b> (todos los días juntos, ordenados por Dm). Las fotos se exportan día por día.</div>`:''}
+  </main>
+  <div class="foot"><div><button class="btn" id="today">📅 ${byDay[hoy]?'Continuar hoy':'Empezar hoy'} (${esc(dayShort(hoy))})</button></div></div>`);
+  $('#back').onclick=()=>back('/');
+  root.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>go(`/l/${levId}/d/${b.dataset.d}`));
+  $('#today').onclick=()=>go(`/l/${levId}/d/${hoy}`);
+  $('#hdr').onclick=()=>headerSheet(lev,()=>viewProject(levId));
+  $('#exp').onclick=()=>exportSheet(lev,rows,()=>viewProject(levId),null);
+  if(sessionStorage.getItem('openHeader')===levId){sessionStorage.removeItem('openHeader');headerSheet(lev,()=>viewProject(levId),true);}
+}
+
+/* ================== DÍA: elementos de todos los tipos ================== */
+let filtro=null;
+async function viewLev(levId,dia){
+  window.__flush=null;
+  const lev=await dbGet('levs',levId);if(!lev)return swap('/');
+  const rows=(await dbBy('rows','levId',levId)).filter(r=>r.dia===dia).sort((a,b)=>b.seq-a.seq);
   const closed=rows.filter(r=>r.closed);
-  const pend=lev.updated>(lev.lastExport||0)&&closed.length;
+  const pend=pendingDays(lev,rows).length>0;
   const counts={};rows.forEach(r=>counts[r.kind]=(counts[r.kind]||0)+1);
   if(filtro&&!counts[filtro])filtro=null;
   const orden=LS.get('orden','dm');
   let shown=filtro?rows.filter(r=>r.kind===filtro):rows.slice();
   if(orden==='dm')shown.sort((a,b)=>{const x=dmOf(a),y=dmOf(b);if(isNaN(x)!==isNaN(y))return isNaN(x)?-1:1;return (y-x)||(b.seq-a.seq);});
-  const LIM=window.__lim&&window.__lim.lev===levId?window.__lim.n:150;
+  const LIM=window.__lim&&window.__lim.lev===levId+dia?window.__lim.n:150;
   const more=shown.length>LIM;shown=shown.slice(0,LIM);
   const list=shown.map(r=>{
     const t=TYPE[r.kind];if(!t)return '';
@@ -257,56 +309,55 @@ async function viewLev(levId){
       <div class="b">${esc(summary(t,r))||'&nbsp;'}</div>${r.closed?'':'<span class="tag w">borrador (sin guardar)</span>'}</div></button>`;}).join('');
   const rec=recentTypes().slice(0,3);
   const chips=Object.keys(counts).length>1?`<div class="filters"><button class="opt ${filtro?'':'on'}" data-f="">Todos ${rows.length}</button>${Object.entries(counts).map(([id,n])=>`<button class="opt ${filtro===id?'on':''}" data-f="${id}">${TYPE[id]?TYPE[id].ico+' '+esc(TYPE[id].short):id} ${n}</button>`).join('')}</div>`:'';
-  setView(`<div class="top"><button class="ib" id="back">←</button><h1>${esc(lev.tramo||lev.proyecto||'Levantamiento')}</h1>
-    <button class="ib" id="hdr" title="Datos del levantamiento">✎</button><button class="ib" id="exp" title="Exportar">⬆</button></div>
+  const hoy=dia===dayKey(Date.now());
+  setView(`<div class="top"><button class="ib" id="back">←</button><h1>${esc(dayLabel(dia))}</h1>
+    <button class="ib" id="exp" title="Exportar este día">⬆</button></div>
   <main>
-    ${pend?'<div class="warn">⚠ Hay cambios sin exportar. Exporta seguido para respaldar.</div>':''}
-    <div class="card"><div style="font-weight:800">${closed.length} elementos guardados</div>
-      <div class="muted">${[lev.proyecto,lev.ruta&&'Ruta '+lev.ruta,lev.responsable].filter(Boolean).map(esc).join(' · ')||'Toca ✎ para poner proyecto, ruta y tramo'}</div></div>
+    ${pend?'<div class="warn">⚠ Este día tiene cambios sin exportar. Exporta al terminar la jornada.</div>':''}
+    <div class="card"><div style="font-weight:800">${closed.length} elementos guardados${hoy?' hoy':' este día'}</div>
+      <div class="muted">${esc(lev.proyecto||lev.tramo||'Proyecto')}</div></div>
     ${chips}${rows.length>1?`<div class="filters" id="ord"><span class="muted" style="align-self:center">Ordenar:</span><button class="opt ${orden==='dm'?'on':''}" data-o="dm">Por Dm (mayor arriba)</button><button class="opt ${orden==='hora'?'on':''}" data-o="hora">Últimos registrados</button></div>`:''}${list||'<div class="card muted">Aún no hay elementos. Toca <b>＋ Agregar</b>.</div>'}
     ${more?`<button class="btn sec" id="more">Mostrar más</button>`:''}
   </main>
   <div class="foot"><div>
     ${rec.length?`<div class="quick">${rec.map(id=>`<button class="btn" data-q="${id}"><b>${TYPE[id].ico}</b>${esc(TYPE[id].short)}</button>`).join('')}</div>`:''}
     <button class="btn" id="add">＋ Agregar elemento</button></div></div>`);
-  $('#back').onclick=()=>back('/');
-  root.querySelectorAll('.item').forEach(b=>b.onclick=()=>go(`/l/${levId}/r/${b.dataset.r}`));
-  root.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filtro=b.dataset.f||null;viewLev(levId);});
-  root.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{LS.set('orden',b.dataset.o);viewLev(levId);});
-  const mb=$('#more');if(mb)mb.onclick=()=>{const y=window.scrollY;window.__lim={lev:levId,n:LIM+300};viewLev(levId).then(()=>window.scrollTo(0,y));};
-  root.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>startNew(levId,b.dataset.q,false));
-  $('#add').onclick=()=>go(`/l/${levId}/nuevo`);
-  $('#hdr').onclick=()=>headerSheet(lev,()=>viewLev(levId));
-  $('#exp').onclick=()=>exportSheet(lev,rows,()=>viewLev(levId));
-  if(sessionStorage.getItem('openHeader')===levId){sessionStorage.removeItem('openHeader');headerSheet(lev,()=>viewLev(levId),true);}
+  $('#back').onclick=()=>back('/l/'+levId);
+  root.querySelectorAll('.item').forEach(b=>b.onclick=()=>go(`/l/${levId}/d/${dia}/r/${b.dataset.r}`));
+  root.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filtro=b.dataset.f||null;viewLev(levId,dia);});
+  root.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{LS.set('orden',b.dataset.o);viewLev(levId,dia);});
+  const mb=$('#more');if(mb)mb.onclick=()=>{const y=window.scrollY;window.__lim={lev:levId+dia,n:LIM+300};viewLev(levId,dia).then(()=>window.scrollTo(0,y));};
+  root.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>startNew(levId,dia,b.dataset.q,false));
+  $('#add').onclick=()=>go(`/l/${levId}/d/${dia}/nuevo`);
+  $('#exp').onclick=()=>exportSheet(lev,rows,()=>viewLev(levId,dia),dia);
 }
 
-async function startNew(levId,tipo,fromPicker){
+async function startNew(levId,dia,tipo,fromPicker){
   pushRecent(tipo);
   const all=await dbBy('rows','levId',levId);
-  // si quedó un borrador de ese tipo, se retoma en vez de crear otro
-  const draft=all.find(r=>!r.closed&&r.kind===tipo);
+  // si quedó un borrador de ese tipo en el día, se retoma en vez de crear otro
+  const draft=all.find(r=>!r.closed&&r.kind===tipo&&r.dia===dia);
   let id;
   if(draft)id=draft.id;
   else{
     const last=all.filter(r=>r.closed).sort((a,b)=>b.seq-a.seq)[0];
-    const nr={id:uid(),levId,kind:tipo,seq:Date.now(),closed:false,ph:{},dscn:'',dscnAuto:true,updated:Date.now()};
+    const nr={id:uid(),levId,dia,kind:tipo,seq:Date.now(),closed:false,ph:{},dscn:'',dscnAuto:true,updated:Date.now()};
     const t=TYPE[tipo];
     if(last&&last.lado&&t.byKey.lado&&t.byKey.lado.t==='lado')nr.lado=last.lado;
     await dbPut('rows',nr);id=nr.id;
   }
-  if(fromPicker)swap(`/l/${levId}/r/${id}`);else go(`/l/${levId}/r/${id}`);
+  if(fromPicker)swap(`/l/${levId}/d/${dia}/r/${id}`);else go(`/l/${levId}/d/${dia}/r/${id}`);
 }
 
 function headerSheet(lev,done,isNew){
   const f=(k,l,ph,mode)=>`<label class="l">${l}</label><input class="t" style="font-size:18px" data-k="${k}" inputmode="${mode||'text'}" placeholder="${ph||''}" value="${esc(lev[k])}">`;
-  const s=sheet(`<h2>${isNew?'Nuevo levantamiento':'Datos del levantamiento'}</h2>
+  const s=sheet(`<h2>${isNew?'Nuevo proyecto':'Datos del proyecto'}</h2>
     <div class="muted">Van al encabezado de todas las planillas.</div>
     ${f('proyecto','Proyecto','Estudio de Ingeniería…')}${f('ruta','Ruta','ej. D-377-E')}${f('tramo','Tramo','ej. Tramo 1')}${f('responsable','Responsable','')}
     <div class="inrow"><div style="flex:1">${f('de','De Dm','automático','numeric')}</div><div style="flex:1">${f('a','A Dm','automático','numeric')}</div></div>
     <div class="hint">Si dejas De/A Dm vacíos, cada planilla usa el primer y último Dm de sus elementos.</div>
     <div class="hint">Al exportar, cada planilla se ordena por Dm en el sentido de avance de la ruta (Dm creciente), así un elemento tomado otro día queda en su lugar.</div>
-    <div class="gridb"><button class="btn" data-ok>Guardar</button>${isNew?'':'<button class="btn bad" data-del>Eliminar levantamiento</button>'}</div>`);
+    <div class="gridb"><button class="btn" data-ok>Guardar</button>${isNew?'':'<button class="btn bad" data-del>Eliminar proyecto</button>'}</div>`);
   s.el.querySelector('[data-ok]').onclick=async()=>{
     s.el.querySelectorAll('input[data-k]').forEach(i=>lev[i.dataset.k]=i.value.trim());
     lev.updated=Date.now();await dbPut('levs',lev);s.close();done();
@@ -314,14 +365,14 @@ function headerSheet(lev,done,isNew){
   const d=s.el.querySelector('[data-del]');
   if(d)d.onclick=async()=>{
     s.close();
-    if(!await confirmSheet('¿Eliminar todo el levantamiento?','Se borran todos los elementos y fotos de este teléfono. No se puede deshacer.','Sí, eliminar',true))return;
+    if(!await confirmSheet('¿Eliminar todo el proyecto?','Se borran todos los días, elementos y fotos de este teléfono. No se puede deshacer.','Sí, eliminar',true))return;
     for(const r of await dbBy('rows','levId',lev.id))await deleteRow(r);
     await dbDel('levs',lev.id);swap('/');
   };
 }
 
 /* ================== SELECTOR DE TIPO ================== */
-async function viewPicker(levId){
+async function viewPicker(levId,dia){
   window.__flush=null;
   const rec=recentTypes();
   const last=rec[0];
@@ -333,8 +384,8 @@ async function viewPicker(levId){
     ${rec.length>1?`<h3 class="h">Recientes</h3><div class="grid">${rec.slice(1).map(tb).join('')}</div>`:''}
     <h3 class="h">Todos</h3><div class="grid">${all.map(t=>tb(t.id)).join('')}</div>
   </main>`);
-  $('#back').onclick=()=>back('/l/'+levId);
-  root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>startNew(levId,b.dataset.t,true));
+  $('#back').onclick=()=>back(`/l/${levId}/d/${dia}`);
+  root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>startNew(levId,dia,b.dataset.t,true));
 }
 
 /* ================== EDITOR DE ELEMENTO ================== */
@@ -466,7 +517,8 @@ async function viewRow(levId,rowId){
   };
 
   /* guardar */
-  const goBack=()=>back('/l/'+levId);
+  if(!row.dia)row.dia=dayKey(row.seq||Date.now());
+  const goBack=()=>back(`/l/${levId}/d/${row.dia}`);
   $('#back').onclick=goBack;
   $('#ok').onclick=async()=>{
     const miss=[];
@@ -481,7 +533,7 @@ async function viewRow(levId,rowId){
     row.closed=true;dirty=true;await flush();onLeave=null;window.__flush=null;
     if(wasClosed){toast('Cambios guardados ✓');goBack();return;}
     toast(t.short+' guardado ✓');
-    swap(`/l/${levId}/nuevo`);
+    swap(`/l/${levId}/d/${row.dia}/nuevo`);
   };
   const dl=$('#del');
   if(dl)dl.onclick=async()=>{
@@ -510,7 +562,7 @@ const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>r
 const LADO_ORD={I:0,D:1};
 const byDm=(a,b)=>(dmOf(a)-dmOf(b))||((LADO_ORD[a.lado]??2)-(LADO_ORD[b.lado]??2))||(a.seq-b.seq);
 
-const PART_MB=100; // tamaño máximo de cada .zip de fotos, para no agotar la memoria del celular
+const PART_MB=80; // tamaño máximo de cada .zip de fotos, para no agotar la memoria del celular
 /* foto reducida para pegar dentro del Excel (OAT): 640 px, de sobra para el recuadro impreso */
 async function smallB64(blob,max=640){
   try{const bmp=await createImageBitmap(blob);const sc=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
@@ -518,9 +570,9 @@ async function smallB64(blob,max=640){
   catch(e){return {w:1600,h:1200,b64:await blobB64(blob)};}
 }
 /* arma el plan: qué planillas y qué fotos, y si hay que partir las fotos en varios archivos */
-async function planExport(lev,rows,tipos,withPhotos){
+async function planExport(lev,rows,tipos,withPhotos,suf){
   const base=slug(lev.tramo||lev.ruta||lev.proyecto)||'levantamiento';
-  const fecha=stamp(Date.now()).slice(0,8);
+  const fecha=suf;
   const photos=[];const used={};
   if(withPhotos){
     for(const id of tipos){
@@ -585,15 +637,15 @@ const SEND_HELP=`<div style="font-weight:800;margin-top:6px">Para mandarlo:</div
   <div class="card"><b>Correo:</b> adjuntar → <b>Descargas</b> → elige el archivo.</div>`;
 const MB=b=>Math.max(1,Math.round(b/1048576))+' MB';
 
-function exportSheet(lev,rows,done){
+function exportSheet(lev,rows,done,dia){
   const counts={};rows.filter(r=>r.closed).forEach(r=>counts[r.kind]=(counts[r.kind]||0)+1);
   const ids=TYPES.map(t=>t.id).filter(id=>counts[id]);
   const drafts=rows.filter(r=>!r.closed).length;
   if(!ids.length){toast('No hay elementos guardados para exportar',true);return;}
-  const s=sheet(`<h2>Exportar</h2>
-    <div class="muted" style="margin-bottom:10px">Se arma una planilla Excel por tipo, con el formato original.${drafts?` Los ${drafts} borradores sin guardar no se incluyen.`:''}</div>
+  const s=sheet(`<h2>${dia?'Exportar '+esc(dayLabel(dia)):'Exportar proyecto completo'}</h2>
+    <div class="muted" style="margin-bottom:10px">${dia?'Planillas Excel con lo levantado este día':'Planillas Excel con <b>todos los días juntos</b>, ordenadas por Dm'}, con el formato original.${drafts?` Los ${drafts} borradores sin guardar no se incluyen.`:''}</div>
     ${ids.map(id=>`<label class="chk"><input type="checkbox" data-tipo="${id}" checked> ${TYPE[id].ico} ${esc(TYPE[id].name)} <span class="muted" style="margin-left:auto">${counts[id]}</span></label>`).join('')}
-    <label class="chk" style="margin-top:10px;background:var(--soft)"><input type="checkbox" id="wp" checked> Incluir fotos (carpeta "fotos")</label>
+    <label class="chk" style="margin-top:10px;background:var(--soft)"><input type="checkbox" id="wp" ${dia?'checked':''}> Incluir fotos (carpeta "fotos")${dia?'':' <span class="muted" style="font-weight:500">— mejor por día</span>'}</label>
     <div class="hint">Las fotos van como IMG_AAAAMMDD_HHMMSS.jpg. En obras de arte transversales, además quedan pegadas dentro del Excel. Si son muchas, se separan en varios archivos.</div>
     <div class="gridb"><button class="btn" data-go>Exportar</button><button class="btn sec" data-x>Cerrar</button></div>
     <div class="hint" id="msg" style="font-size:15px;font-weight:700"></div>`);
@@ -605,8 +657,11 @@ function exportSheet(lev,rows,done){
     const btn=s.el.querySelector('[data-go]');btn.disabled=true;
     try{
       msg('Revisando fotos…');
-      const plan=await planExport(lev,rows,tipos,$('#wp',s.el).checked);
-      const markDone=async()=>{lev.lastExport=Date.now();lev.updated=Math.min(lev.updated,lev.lastExport);await dbPut('levs',lev);};
+      const wp=$('#wp',s.el).checked;
+      const plan=await planExport(lev,rows,tipos,wp,dia?dia.replace(/-/g,''):'completo_'+stamp(Date.now()).slice(0,8));
+      const markDone=async()=>{const now=Date.now();lev.exp=lev.exp||{};lev.lastExport=now;
+        if(dia)lev.exp[dia]=now;else if(wp)for(const r of rows)if(r.dia)lev.exp[r.dia]=now;
+        await dbPut('levs',lev);};
       if(plan.parts.length===1){
         const part=plan.parts[0];
         const out=await buildPart(lev,rows,tipos,plan,part,msg);
@@ -659,6 +714,7 @@ function exportSheet(lev,rows,done){
 (async()=>{
   await openDB();
   await migrate();
+  await migrateDays();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
   if(!history.state)history.replaceState({d:0},'',location.hash||'#/');
