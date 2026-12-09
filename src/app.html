@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f6b5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Monografías de terreno</title>
+<style>
+:root{--bg:#f3f0e8;--card:#fff;--ink:#16211f;--mut:#5d6b68;--pri:#0f6b5c;--priD:#0b4f44;--acc:#d9731a;--line:#d6d0c2;--ok:#2e7d32;--warn:#a85f00;--bad:#b3261e;--soft:#e6efec}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
+.app{max-width:640px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;display:flex;align-items:center;gap:4px;padding:8px;padding-top:calc(8px + env(safe-area-inset-top))}
+.top h1{font-size:18px;margin:0 4px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{background:transparent;border:0;color:inherit;font-size:22px;min-width:46px;min-height:46px;border-radius:12px;cursor:pointer}
+.ib:active{background:rgba(255,255,255,.18)}
+main{padding:12px;flex:1;padding-bottom:150px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:58px;border:0;border-radius:16px;background:var(--pri);color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer;padding:0 12px;text-align:center}
+.btn:active{background:var(--priD)}
+.btn.sec{background:#fff;color:var(--pri);border:2px solid var(--pri)}
+.btn.bad{background:#fff;color:var(--bad);border:2px solid var(--bad)}
+.btn.acc{background:var(--acc)}
+.btn.sm{min-height:46px;font-size:16px}
+.btn[disabled]{opacity:.5}
+label.l{display:block;font-weight:700;margin:16px 2px 6px;font-size:15px;color:var(--mut)}
+label.l .req{color:var(--bad)}
+.sec{margin:22px 2px 0;padding-top:12px;border-top:2px solid var(--line);font-weight:800;font-size:16px;color:var(--priD);text-transform:uppercase;letter-spacing:.03em}
+.inrow{display:flex;align-items:center;gap:8px}
+.unit{font-weight:700;color:var(--mut);min-width:20px}
+input.t,textarea.t{width:100%;min-height:56px;border:2px solid var(--line);border-radius:14px;padding:10px 14px;font:600 21px system-ui,sans-serif;background:#fff;color:var(--ink)}
+textarea.t{font:500 18px system-ui,sans-serif;min-height:84px}
+input.t:focus,textarea.t:focus{outline:0;border-color:var(--pri)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips.sug{margin-top:8px}
+.opt{min-height:52px;border:2px solid var(--line);background:#fff;border-radius:14px;font:700 16px system-ui,sans-serif;color:var(--ink);padding:6px 14px;cursor:pointer;text-align:center}
+.chips.sug .opt{min-height:40px;font-size:15px;font-weight:600;background:#f8f6f0}
+.chips.sug .opt.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.opt.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.opt.on::before{content:"✓ "}
+.err .opt,input.t.err{border-color:var(--bad)}
+.item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;font:inherit;color:inherit;cursor:pointer}
+.item:active{background:#eef5f2}
+.item .ico{font-size:26px;line-height:1.2;width:32px;text-align:center}
+.item .bd{flex:1;min-width:0}
+.item .a{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:17px}
+.item .b{color:var(--mut);font-size:14px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-block;background:var(--soft);color:var(--priD);border-radius:8px;padding:1px 8px;font-size:13px;font-weight:700;margin:4px 4px 0 0}
+.tag.w{background:#fff0dc;color:var(--warn)}
+.muted{color:var(--mut);font-size:14px}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 75%,rgba(243,240,232,0))}
+.foot>div{max-width:640px;margin:0 auto;display:grid;gap:8px}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.quick .btn{min-height:50px;font-size:15px;background:#fff;color:var(--ink);border:2px solid var(--line)}
+.quick .btn b{font-size:20px}
+.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
+.filters .opt{min-height:40px;font-size:14px;white-space:nowrap;flex:0 0 auto}
+.filters .opt.on::before{content:""}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:92px;border:2px solid var(--line);background:#fff;border-radius:16px;font:700 14px system-ui,sans-serif;color:var(--ink);padding:8px 4px;cursor:pointer;text-align:center;line-height:1.15}
+.tbtn:active{background:var(--soft)}
+.tbtn .e{font-size:30px}
+.big{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;border:0;border-radius:18px;background:var(--pri);color:#fff;font:800 19px system-ui,sans-serif;padding:8px 16px;cursor:pointer;text-align:left;margin-bottom:6px}
+.big .e{font-size:34px}
+h3.h{margin:18px 2px 8px;font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.slots{display:grid;gap:8px}
+.slot{display:flex;align-items:center;gap:12px;background:#fff;border:2px dashed var(--acc);border-radius:16px;padding:8px;min-height:84px}
+.slot.has{border-style:solid;border-color:var(--line)}
+.slot img{width:84px;height:84px;object-fit:cover;border-radius:12px;background:#ddd;flex:0 0 auto}
+.slot .ph{width:84px;height:84px;border-radius:12px;background:#fff4e8;display:flex;align-items:center;justify-content:center;font-size:34px;flex:0 0 auto}
+.slot .tx{flex:1;font-weight:800}
+.slot .tx small{display:block;font-weight:500;color:var(--mut)}
+.slot button{min-height:52px;border-radius:14px;border:0;background:var(--acc);color:#fff;font:700 16px system-ui;padding:0 14px}
+.slot.has button{background:#fff;color:var(--acc);border:2px solid var(--acc)}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 6px;font-size:20px}
+.sheet .gridb{display:grid;gap:8px;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#16211f;color:#fff;padding:12px 18px;border-radius:14px;z-index:40;font-weight:700;max-width:90%;text-align:center}
+.toast.bad{background:var(--bad)}
+.viewer{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column}
+.viewer img{flex:1;min-height:0;object-fit:contain;width:100%}
+.viewer .bar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.warn{background:#fff0dc;border:1px solid #f0c98e;color:var(--warn);border-radius:12px;padding:8px 12px;font-weight:700;font-size:15px;margin-bottom:10px}
+.hint{font-size:13px;color:var(--mut);margin:4px 2px}
+.chk{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-weight:700}
+.chk input{width:24px;height:24px}
+.copy{background:var(--soft);border:0;color:var(--priD);font:700 15px system-ui;border-radius:12px;padding:10px 12px;width:100%;margin-top:12px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>/*TYPES*/</script>
+<script>/*EXPORT*/</script>
+<script>
+"use strict";
+/* ================== utilidades ================== */
+const $=(s,el=document)=>el.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hhmmss=ts=>{const d=new Date(ts);return pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())};
+const stamp=ts=>{const d=new Date(ts);return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+hhmmss(ts)};
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+const slug=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40);
+const root=$('#app');
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* errores: nunca dejar la app "muerta" sin aviso */
+function toast(msg,bad){const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),bad?4000:2000);}
+window.addEventListener('error',e=>toast('Algo falló: '+(e.message||'error')+'. Lo guardado sigue a salvo.',true));
+window.addEventListener('unhandledrejection',e=>toast('Algo falló: '+((e.reason&&e.reason.message)||e.reason||'error')+'. Lo guardado sigue a salvo.',true));
+
+/* ================== base de datos (IndexedDB, 100% local) ================== */
+let db;
+function openDB(){return new Promise((res,rej)=>{
+  const r=indexedDB.open('monografias',1);
+  r.onupgradeneeded=()=>{const d=r.result;
+    d.createObjectStore('levs',{keyPath:'id'});
+    d.createObjectStore('rows',{keyPath:'id'}).createIndex('levId','levId');
+    const p=d.createObjectStore('photos',{keyPath:'id'});p.createIndex('rowId','rowId');p.createIndex('levId','levId');};
+  r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error);});}
+const P=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const st=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
+const dbPut=(s,v)=>P(st(s,'readwrite').put(v));
+const dbGet=(s,k)=>P(st(s).get(k));
+const dbAll=s=>P(st(s).getAll());
+const dbBy=(s,i,k)=>P(st(s).index(i).getAll(k));
+const dbDel=(s,k)=>P(st(s,'readwrite').delete(k));
+
+async function touchLev(levId){const l=await dbGet('levs',levId);if(l){l.updated=Date.now();await dbPut('levs',l);}}
+async function deleteRow(row){
+  for(const p of await dbBy('photos','rowId',row.id))await dbDel('photos',p.id);
+  await dbDel('rows',row.id);await touchLev(row.levId);
+}
+/* versión 1 → 2: todo lo anterior era postación; cada fila guarda el mapa de sus fotos */
+async function migrate(){
+  if(LS.get('migr3',false))return;
+  for(const r of await dbAll('rows')){
+    let ch=false;
+    if(!r.kind){r.kind='postacion';ch=true;}
+    if(!r.ph){r.ph={};for(const p of (await dbBy('photos','rowId',r.id)).sort((a,b)=>a.ts-b.ts)){if(!p.slot){p.slot='foto';await dbPut('photos',p);} if(!r.ph[p.slot])r.ph[p.slot]={id:p.id,ts:p.ts};}ch=true;}
+    if(ch)await dbPut('rows',r);
+  }
+  LS.set('migr3',true);
+}
+
+/* ================== tipos ================== */
+const dmOf=r=>{const t=TYPE[r.kind];const v=r[t?t.dmKey:'dm'];return v===''||v==null?NaN:Number(v);};
+const dmTxt=r=>{const t=TYPE[r.kind];if(!t)return '';const a=r[t.dmKey]||'—';if(t.dmKey==='km')return 'Km '+a;return r.dm2?`${a} – ${r.dm2}`:a;};
+function summary(t,r){
+  const out=[];
+  for(const f of t.fields){
+    if(!f.k||['dm','dscn','obs'].includes(f.k)||f.t==='dm'||f.t==='area')continue;
+    const v=r[f.k];if(v==null||v===''||(Array.isArray(v)&&!v.length))continue;
+    if(f.t==='lado')out.push(v==='D'?'Der.':'Izq.');
+    else if(f.t==='ladoX'||f.t==='one'){const o=f.opts.find(o=>o[0]===v);out.push(o?o[1]:v);}
+    else if(f.t==='many')out.push(f.opts.filter(o=>v.includes(o[0])).map(o=>o[1].replace(/ \(.*\)/,'')).join(', '));
+    else if(f.t==='num')out.push(`${f.label.replace(/ \(.*\)/,'')} ${v}${f.unit?' '+f.unit:''}`);
+    else out.push(v);
+    if(out.length>=4)break;
+  }
+  return out.join(' · ');
+}
+function recentTypes(){return LS.get('recent',[]).filter(id=>TYPE[id]);}
+function pushRecent(id){const r=recentTypes().filter(x=>x!==id);r.unshift(id);LS.set('recent',r.slice(0,6));}
+
+/* ================== UI helpers ================== */
+function sheet(html){
+  const s=document.createElement('div');s.className='shade';s.innerHTML='<div class="sheet">'+html+'</div>';
+  document.body.appendChild(s);
+  const api={el:s.firstChild,close:()=>{s.remove();api.onclose&&api.onclose()}};
+  s.addEventListener('click',e=>{if(e.target===s)api.close()});
+  return api;
+}
+function confirmSheet(title,msg,okLabel,danger){
+  return new Promise(res=>{
+    const s=sheet(`<h2>${esc(title)}</h2><div class="muted">${esc(msg||'')}</div>
+      <div class="gridb"><button class="btn ${danger?'bad':''}" data-ok>${esc(okLabel)}</button><button class="btn sec" data-no>Cancelar</button></div>`);
+    let done=false;const fin=v=>{if(done)return;done=true;s.onclose=null;s.close();res(v)};
+    s.onclose=()=>fin(false);
+    s.el.querySelector('[data-ok]').onclick=()=>fin(true);
+    s.el.querySelector('[data-no]').onclick=()=>fin(false);
+  });
+}
+function setView(html){root.innerHTML=html;window.scrollTo(0,0);}
+
+/* ================== navegación propia (el botón atrás de Android funciona bien) ================== */
+let onLeave=null;
+const curDepth=()=>(history.state&&history.state.d)||0;
+function go(path){history.pushState({d:curDepth()+1},'','#'+path);route();}
+function swap(path){history.replaceState({d:curDepth()},'','#'+path);route();}
+function back(fallback){if(curDepth()>0)history.back();else swap(fallback);}
+window.addEventListener('popstate',route);
+window.addEventListener('pagehide',()=>{window.__flush&&window.__flush()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)window.__flush&&window.__flush()});
+let routing=Promise.resolve();
+function route(){routing=routing.then(doRoute).catch(e=>toast('Error: '+e.message,true));return routing;}
+async function doRoute(){
+  document.querySelectorAll('.shade,.viewer').forEach(x=>x.remove());
+  if(onLeave){const f=onLeave;onLeave=null;await f();}
+  const p=location.hash.slice(1).split('/').filter(Boolean);
+  if(!p.length)return viewHome();
+  if(p[0]==='l'&&p.length===2)return viewLev(p[1]);
+  if(p[0]==='l'&&p[2]==='nuevo')return viewPicker(p[1]);
+  if(p[0]==='l'&&p[2]==='r'&&p[3])return viewRow(p[1],p[3]);
+  swap('/');
+}
+
+/* ================== INICIO: levantamientos ================== */
+async function viewHome(){
+  window.__flush=null;
+  const levs=(await dbAll('levs')).sort((a,b)=>b.updated-a.updated);
+  const rows=await dbAll('rows');
+  const cards=levs.map(l=>{
+    const rs=rows.filter(r=>r.levId===l.id&&r.closed);
+    const tipos=[...new Set(rs.map(r=>r.kind))].map(id=>TYPE[id]?TYPE[id].ico:'').join(' ');
+    const pend=l.updated>(l.lastExport||0)&&rs.length;
+    return `<button class="item" data-id="${l.id}"><div class="ico">📋</div><div class="bd"><div class="a"><span>${esc(l.tramo||l.proyecto||'Levantamiento sin nombre')}</span><span>${rs.length}</span></div>
+      <div class="b">${l.ruta?'Ruta '+esc(l.ruta)+' · ':''}${tipos||'sin elementos'}</div>
+      ${pend?'<span class="tag w">cambios sin exportar</span>':(rs.length?'<span class="tag">exportado ✓</span>':'')}</div></button>`;}).join('');
+  setView(`<div class="top"><h1>Monografías de terreno</h1></div>
+  <main>${cards||'<div class="card muted">Todavía no hay levantamientos. Crea uno para empezar (uno por tramo o por día, como te acomode).</div>'}</main>
+  <div class="foot"><div><button class="btn" id="new">＋ Nuevo levantamiento</button></div></div>`);
+  root.querySelectorAll('.item').forEach(b=>b.onclick=()=>go('/l/'+b.dataset.id));
+  $('#new').onclick=async()=>{
+    const last=levs[0]||{};
+    const l={id:uid(),proyecto:last.proyecto||'',ruta:last.ruta||'',tramo:'',responsable:last.responsable||'',de:'',a:'',created:Date.now(),updated:Date.now(),lastExport:0};
+    await dbPut('levs',l);sessionStorage.setItem('openHeader',l.id);go('/l/'+l.id);
+  };
+}
+
+/* ================== LEVANTAMIENTO: elementos de todos los tipos ================== */
+let filtro=null;
+async function viewLev(levId){
+  window.__flush=null;
+  const lev=await dbGet('levs',levId);if(!lev)return swap('/');
+  const rows=(await dbBy('rows','levId',levId)).sort((a,b)=>b.seq-a.seq);
+  const closed=rows.filter(r=>r.closed);
+  const pend=lev.updated>(lev.lastExport||0)&&closed.length;
+  const counts={};rows.forEach(r=>counts[r.kind]=(counts[r.kind]||0)+1);
+  if(filtro&&!counts[filtro])filtro=null;
+  const shown=filtro?rows.filter(r=>r.kind===filtro):rows;
+  const list=shown.map(r=>{
+    const t=TYPE[r.kind];if(!t)return '';
+    const need=t.photos.length,have=Object.keys(r.ph||{}).length;
+    return `<button class="item" data-r="${r.id}"><div class="ico">${t.ico}</div><div class="bd"><div class="a"><span>${esc(t.short)} · ${esc(dmTxt(r))}</span>
+      <span>${have?'📷'+(need>1?have+'/'+need:''):'<span style="color:var(--warn)">sin foto</span>'}</span></div>
+      <div class="b">${esc(summary(t,r))||'&nbsp;'}</div>${r.closed?'':'<span class="tag w">borrador (sin guardar)</span>'}</div></button>`;}).join('');
+  const rec=recentTypes().slice(0,3);
+  const chips=Object.keys(counts).length>1?`<div class="filters"><button class="opt ${filtro?'':'on'}" data-f="">Todos ${rows.length}</button>${Object.entries(counts).map(([id,n])=>`<button class="opt ${filtro===id?'on':''}" data-f="${id}">${TYPE[id]?TYPE[id].ico+' '+esc(TYPE[id].short):id} ${n}</button>`).join('')}</div>`:'';
+  setView(`<div class="top"><button class="ib" id="back">←</button><h1>${esc(lev.tramo||lev.proyecto||'Levantamiento')}</h1>
+    <button class="ib" id="hdr" title="Datos del levantamiento">✎</button><button class="ib" id="exp" title="Exportar">⬆</button></div>
+  <main>
+    ${pend?'<div class="warn">⚠ Hay cambios sin exportar. Exporta seguido para respaldar.</div>':''}
+    <div class="card"><div style="font-weight:800">${closed.length} elementos guardados</div>
+      <div class="muted">${[lev.proyecto,lev.ruta&&'Ruta '+lev.ruta,lev.responsable].filter(Boolean).map(esc).join(' · ')||'Toca ✎ para poner proyecto, ruta y tramo'}</div></div>
+    ${chips}${list||'<div class="card muted">Aún no hay elementos. Toca <b>＋ Agregar</b>.</div>'}
+  </main>
+  <div class="foot"><div>
+    ${rec.length?`<div class="quick">${rec.map(id=>`<button class="btn" data-q="${id}"><b>${TYPE[id].ico}</b>${esc(TYPE[id].short)}</button>`).join('')}</div>`:''}
+    <button class="btn" id="add">＋ Agregar elemento</button></div></div>`);
+  $('#back').onclick=()=>back('/');
+  root.querySelectorAll('.item').forEach(b=>b.onclick=()=>go(`/l/${levId}/r/${b.dataset.r}`));
+  root.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filtro=b.dataset.f||null;viewLev(levId);});
+  root.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>startNew(levId,b.dataset.q,false));
+  $('#add').onclick=()=>go(`/l/${levId}/nuevo`);
+  $('#hdr').onclick=()=>headerSheet(lev,()=>viewLev(levId));
+  $('#exp').onclick=()=>exportSheet(lev,rows,()=>viewLev(levId));
+  if(sessionStorage.getItem('openHeader')===levId){sessionStorage.removeItem('openHeader');headerSheet(lev,()=>viewLev(levId),true);}
+}
+
+async function startNew(levId,tipo,fromPicker){
+  pushRecent(tipo);
+  const all=await dbBy('rows','levId',levId);
+  // si quedó un borrador de ese tipo, se retoma en vez de crear otro
+  const draft=all.find(r=>!r.closed&&r.kind===tipo);
+  let id;
+  if(draft)id=draft.id;
+  else{
+    const last=all.filter(r=>r.closed).sort((a,b)=>b.seq-a.seq)[0];
+    const nr={id:uid(),levId,kind:tipo,seq:Date.now(),closed:false,ph:{},dscn:'',dscnAuto:true,updated:Date.now()};
+    const t=TYPE[tipo];
+    if(last&&last.lado&&t.byKey.lado&&t.byKey.lado.t==='lado')nr.lado=last.lado;
+    await dbPut('rows',nr);id=nr.id;
+  }
+  if(fromPicker)swap(`/l/${levId}/r/${id}`);else go(`/l/${levId}/r/${id}`);
+}
+
+function headerSheet(lev,done,isNew){
+  const f=(k,l,ph,mode)=>`<label class="l">${l}</label><input class="t" style="font-size:18px" data-k="${k}" inputmode="${mode||'text'}" placeholder="${ph||''}" value="${esc(lev[k])}">`;
+  const s=sheet(`<h2>${isNew?'Nuevo levantamiento':'Datos del levantamiento'}</h2>
+    <div class="muted">Van al encabezado de todas las planillas.</div>
+    ${f('proyecto','Proyecto','Estudio de Ingeniería…')}${f('ruta','Ruta','ej. D-377-E')}${f('tramo','Tramo','ej. Tramo 1')}${f('responsable','Responsable','')}
+    <div class="inrow"><div style="flex:1">${f('de','De Dm','automático','numeric')}</div><div style="flex:1">${f('a','A Dm','automático','numeric')}</div></div>
+    <div class="hint">Si dejas De/A Dm vacíos, cada planilla usa el primer y último Dm de sus elementos.</div>
+    <div class="gridb"><button class="btn" data-ok>Guardar</button>${isNew?'':'<button class="btn bad" data-del>Eliminar levantamiento</button>'}</div>`);
+  s.el.querySelector('[data-ok]').onclick=async()=>{
+    s.el.querySelectorAll('input[data-k]').forEach(i=>lev[i.dataset.k]=i.value.trim());
+    lev.updated=Date.now();await dbPut('levs',lev);s.close();done();
+  };
+  const d=s.el.querySelector('[data-del]');
+  if(d)d.onclick=async()=>{
+    s.close();
+    if(!await confirmSheet('¿Eliminar todo el levantamiento?','Se borran todos los elementos y fotos de este teléfono. No se puede deshacer.','Sí, eliminar',true))return;
+    for(const r of await dbBy('rows','levId',lev.id))await deleteRow(r);
+    await dbDel('levs',lev.id);swap('/');
+  };
+}
+
+/* ================== SELECTOR DE TIPO ================== */
+async function viewPicker(levId){
+  window.__flush=null;
+  const rec=recentTypes();
+  const last=rec[0];
+  const tb=id=>`<button class="tbtn" data-t="${id}"><span class="e">${TYPE[id].ico}</span>${esc(TYPE[id].name)}</button>`;
+  const all=TYPES.slice().sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  setView(`<div class="top"><button class="ib" id="back">✕</button><h1>¿Qué vas a monografiar?</h1></div>
+  <main>
+    ${last?`<button class="big" data-t="${last}"><span class="e">${TYPE[last].ico}</span><span>Otro igual: ${esc(TYPE[last].short)}</span></button>`:''}
+    ${rec.length>1?`<h3 class="h">Recientes</h3><div class="grid">${rec.slice(1).map(tb).join('')}</div>`:''}
+    <h3 class="h">Todos</h3><div class="grid">${all.map(t=>tb(t.id)).join('')}</div>
+  </main>`);
+  $('#back').onclick=()=>back('/l/'+levId);
+  root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>startNew(levId,b.dataset.t,true));
+}
+
+/* ================== EDITOR DE ELEMENTO ================== */
+async function viewRow(levId,rowId){
+  const lev=await dbGet('levs',levId);let row=await dbGet('rows',rowId);
+  if(!lev||!row)return swap('/l/'+levId);
+  const t=TYPE[row.kind];if(!t)return swap('/l/'+levId);
+  row.ph=row.ph||{};
+  const wasClosed=row.closed;
+  const all=await dbBy('rows','levId',levId);
+  const prevSame=all.filter(r=>r.closed&&r.kind===row.kind&&r.id!==rowId).sort((a,b)=>b.seq-a.seq)[0];
+  const prevAny=all.filter(r=>r.closed&&r.id!==rowId).sort((a,b)=>b.seq-a.seq)[0];
+  let photos={};for(const p of await dbBy('photos','rowId',rowId)){const s=p.slot||'foto';if(!photos[s]||p.ts>photos[s].ts)photos[s]=p;}
+
+  const val=k=>row[k]??'';
+  const sugs=(f)=>f.sug?`<div class="chips sug" data-sug="${f.k}">${f.sug.map(s=>`<button type="button" class="opt ${String(val(f.k))===s?'on':''}" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:'';
+  const req=f=>f.req?' <span class="req">*</span>':'';
+  const renderField=f=>{
+    if(f.sec)return `<div class="sec">${esc(f.sec)}</div>`;
+    const id='f_'+f.k;
+    switch(f.t){
+      case 'dm':{const ph=f.k==='dm'&&prevAny&&prevAny.dm?'anterior: '+prevAny.dm:'ej. 59839';
+        return `<label class="l">${esc(f.label)}${req(f)}</label><input class="t" id="${id}" data-k="${f.k}" data-kind="dm" inputmode="numeric" autocomplete="off" placeholder="${esc(ph)}" value="${esc(val(f.k))}">`;}
+      case 'num':return `<label class="l">${esc(f.label)}${req(f)}</label><div class="inrow"><input class="t" id="${id}" data-k="${f.k}" data-kind="${f.int?'int':'num'}" inputmode="${f.int?'numeric':'decimal'}" autocomplete="off" value="${esc(val(f.k))}">${f.unit?`<span class="unit">${esc(f.unit)}</span>`:''}</div>${sugs(f)}`;
+      case 'text':return `<label class="l">${esc(f.label)}${req(f)}</label><input class="t" style="font-size:19px" id="${id}" data-k="${f.k}" data-kind="text" ${f.num?'inputmode="decimal"':''} autocomplete="off" placeholder="${esc(f.ph||'')}" value="${esc(val(f.k))}">${sugs(f)}`;
+      case 'area':return `<label class="l">${esc(f.label)}</label><textarea class="t" id="${id}" data-k="${f.k}" data-kind="text" placeholder="opcional">${esc(val(f.k))}</textarea>`;
+      case 'lado':return `<label class="l" >${esc(f.label)}${req(f)}</label><div class="seg" data-one="${f.k}">${[['D','Derecho'],['I','Izquierdo']].map(o=>`<button type="button" class="opt ${val(f.k)===o[0]?'on':''}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
+      case 'ladoX':case 'one':{const many=f.opts.length>4;
+        return `<label class="l">${esc(f.label)}${req(f)}</label><div class="${many?'chips':'seg'}" data-one="${f.k}">${f.opts.map(o=>`<button type="button" class="opt ${val(f.k)===o[0]?'on':''}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>`;}
+      case 'many':return `<label class="l">${esc(f.label)} <span class="muted" style="font-weight:500">(puedes marcar varios)</span></label><div class="chips" data-many="${f.k}">${f.opts.map(o=>`<button type="button" class="opt ${(row[f.k]||[]).includes(o[0])?'on':''}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>`;
+      case 'dscn':return `<label class="l">${esc(f.label)} <span class="muted" style="font-weight:500">(se llena solo con la hora de la foto)</span></label><input class="t" id="${id}" data-k="${f.k}" data-kind="dscn" inputmode="numeric" autocomplete="off" placeholder="HHMMSS" value="${esc(val(f.k))}">`;
+    }
+    return '';
+  };
+  // fotos justo después de los datos de ubicación
+  const fs=t.fields;let cut=0;while(cut<fs.length&&fs[cut].k&&['dm','lado','ladoX'].includes(fs[cut].t))cut++;
+  if(t.form)cut=2;
+  const photoBlock=`<label class="l">${t.photos.length>1?'Fotografías':'Fotografía'}</label><div class="slots" id="slots"></div>
+    <input id="file" type="file" accept="image/*" capture="environment" hidden>`;
+  const num=all.filter(r=>r.closed&&r.kind===row.kind).length+(wasClosed?0:1);
+  setView(`<div class="top"><button class="ib" id="back">←</button><h1>${t.ico} ${esc(t.short)}${wasClosed?' (editar)':' N° '+num}</h1>${wasClosed?'<button class="ib" id="del" title="Eliminar">🗑</button>':''}</div>
+  <main>
+    ${fs.slice(0,cut).map(renderField).join('')}
+    ${photoBlock}
+    ${fs.slice(cut).map(renderField).join('')}
+    ${prevSame?`<button class="copy" id="copy" type="button">↺ Copiar datos del ${esc(t.short.toLowerCase())} anterior (${esc(dmTxt(prevSame))})</button>`:''}
+  </main>
+  <div class="foot"><div><button class="btn" id="ok">${wasClosed?'✓ Guardar cambios':'✓ Guardar y siguiente'}</button></div></div>`);
+
+  /* guardado automático: si se cierra la app, no se pierde lo escrito */
+  let timer=null,dirty=false;
+  const doSave=async()=>{if(!dirty)return;dirty=false;row.updated=Date.now();await dbPut('rows',row);await touchLev(levId);};
+  const save=()=>{dirty=true;clearTimeout(timer);timer=setTimeout(doSave,250)};
+  const flush=async()=>{clearTimeout(timer);await doSave();};
+  window.__flush=flush;
+  const isEmpty=()=>{for(const f of t.fields){if(!f.k||f.k==='lado'||f.t==='dscn')continue;const v=row[f.k];if(v!=null&&v!==''&&!(Array.isArray(v)&&!v.length))return false;}return !Object.keys(row.ph).length;};
+  onLeave=async()=>{window.__flush=null;await flush();if(!row.closed&&isEmpty())await deleteRow(row);};
+
+  const dscnF=t.fields.find(f=>f.t==='dscn');
+  const syncDscn=()=>{
+    if(!dscnF)return;
+    if(row.dscnAuto!==false||!row.dscn){
+      const ts=t.photos.map(s=>photos[s.k]).filter(Boolean).map(p=>hhmmss(p.ts));
+      row.dscn=ts.join(' / ');row.dscnAuto=true;
+      const el=$('#f_dscn');if(el)el.value=row.dscn;
+    }
+  };
+
+  root.querySelectorAll('input[data-k],textarea[data-k]').forEach(el=>el.oninput=()=>{
+    let v=el.value;const kind=el.dataset.kind;
+    if(kind==='dm'||kind==='int'){v=v.replace(/\D/g,'');el.value=v;}
+    else if(kind==='num'){v=v.replace(',','.').replace(/[^0-9.\-]/g,'');el.value=v;}
+    else if(kind==='dscn'){row.dscnAuto=false;}
+    row[el.dataset.k]=v;el.classList.remove('err');
+    const sg=root.querySelector(`[data-sug="${el.dataset.k}"]`);if(sg)sg.querySelectorAll('.opt').forEach(o=>o.classList.toggle('on',o.dataset.v===v));
+    save();
+  });
+  root.querySelectorAll('[data-sug]').forEach(g=>g.onclick=e=>{
+    const b=e.target.closest('.opt');if(!b)return;const k=g.dataset.sug;
+    const v=row[k]===b.dataset.v?'':b.dataset.v;row[k]=v;
+    const el=$('#f_'+k);if(el){el.value=v;el.classList.remove('err');}
+    g.querySelectorAll('.opt').forEach(o=>o.classList.toggle('on',o.dataset.v===v&&v!==''));save();});
+  root.querySelectorAll('[data-one]').forEach(g=>g.onclick=e=>{
+    const b=e.target.closest('.opt');if(!b)return;const k=g.dataset.one;
+    row[k]=row[k]===b.dataset.v&&k!=='lado'?'':b.dataset.v;
+    g.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x.dataset.v===row[k]));g.classList.remove('err');save();});
+  root.querySelectorAll('[data-many]').forEach(g=>g.onclick=e=>{
+    const b=e.target.closest('.opt');if(!b)return;const k=g.dataset.many,v=b.dataset.v;const cur=row[k]||[];
+    row[k]=cur.includes(v)?cur.filter(x=>x!==v):[...cur,v];b.classList.toggle('on');save();});
+
+  /* fotos por casillero */
+  let urls=[],slotTarget=null;
+  const renderSlots=()=>{
+    urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
+    $('#slots').innerHTML=t.photos.map(s=>{const p=photos[s.k];
+      if(!p)return `<div class="slot"><div class="ph">📷</div><div class="tx">${esc(s.label)}<small>sin foto</small></div><button type="button" data-shot="${s.k}">Tomar</button></div>`;
+      const u=URL.createObjectURL(p.thumb||p.blob);urls.push(u);
+      return `<div class="slot has"><img src="${u}" data-view="${s.k}" alt=""><div class="tx">${esc(s.label)}<small>${hhmmss(p.ts)}</small></div><button type="button" data-shot="${s.k}">Repetir</button></div>`;}).join('');
+    root.querySelectorAll('[data-shot]').forEach(b=>b.onclick=()=>{slotTarget=b.dataset.shot;$('#file').click();});
+    root.querySelectorAll('[data-view]').forEach(im=>im.onclick=()=>viewer(im.dataset.view));
+  };
+  const removePhoto=async k=>{const p=photos[k];if(!p)return;await dbDel('photos',p.id);delete photos[k];delete row.ph[k];syncDscn();renderSlots();save();};
+  const viewer=k=>{
+    const p=photos[k];const u=URL.createObjectURL(p.blob);
+    const v=document.createElement('div');v.className='viewer';
+    v.innerHTML=`<img src="${u}"><div class="bar"><button class="btn bad sm" data-d>Eliminar</button><button class="btn acc sm" data-r>Repetir</button><button class="btn sec sm" data-c>Cerrar</button></div>`;
+    document.body.appendChild(v);
+    const end=()=>{URL.revokeObjectURL(u);v.remove()};
+    v.querySelector('[data-c]').onclick=end;
+    v.querySelector('[data-r]').onclick=()=>{end();slotTarget=k;$('#file').click();};
+    v.querySelector('[data-d]').onclick=async()=>{end();await removePhoto(k);};
+  };
+  $('#file').onchange=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f||!slotTarget)return;
+    const k=slotTarget;slotTarget=null;
+    const ts=(f.lastModified&&f.lastModified<=Date.now()+60000&&f.lastModified>Date.now()-86400000*3)?f.lastModified:Date.now();
+    const img=await processPhoto(f);
+    if(photos[k])await dbDel('photos',photos[k].id);
+    const p={id:uid(),rowId,levId,slot:k,ts,blob:img.blob,thumb:img.thumb,w:img.w,h:img.h};
+    await dbPut('photos',p);photos[k]=p;row.ph[k]={id:p.id,ts};
+    syncDscn();renderSlots();save();toast('Foto guardada ✓');
+  };
+  renderSlots();
+
+  const cp=$('#copy');
+  if(cp)cp.onclick=async()=>{
+    for(const f of t.fields){if(!f.k||f.t==='dm'||f.t==='dscn'||f.k==='obs')continue;const v=prevSame[f.k];if(v!==undefined)row[f.k]=Array.isArray(v)?v.slice():v;}
+    dirty=true;await flush();toast('Datos copiados. Revisa y ajusta.');viewRow(levId,rowId);
+  };
+
+  /* guardar */
+  const goBack=()=>back('/l/'+levId);
+  $('#back').onclick=goBack;
+  $('#ok').onclick=async()=>{
+    const miss=[];
+    for(const f of t.fields){
+      if(!f.req)continue;const v=row[f.k];
+      if(v==null||v===''){miss.push(f.label);const el=$('#f_'+f.k)||root.querySelector(`[data-one="${f.k}"]`);el&&el.classList.add('err');}
+    }
+    if(miss.length){toast('Falta: '+miss.join(', '),true);window.scrollTo({top:0,behavior:'smooth'});return;}
+    const missing=t.photos.filter(s=>!photos[s.k]);
+    if(missing.length===t.photos.length&&!await confirmSheet('Este elemento no tiene foto','¿Guardarlo igual?','Guardar sin foto'))return;
+    if(missing.length&&missing.length<t.photos.length&&!await confirmSheet('Faltan fotos','Falta: '+missing.map(s=>s.label).join(', ')+'. ¿Guardar igual?','Guardar igual'))return;
+    row.closed=true;dirty=true;await flush();onLeave=null;window.__flush=null;
+    if(wasClosed){toast('Cambios guardados ✓');goBack();return;}
+    toast(t.short+' guardado ✓');
+    swap(`/l/${levId}/nuevo`);
+  };
+  const dl=$('#del');
+  if(dl)dl.onclick=async()=>{
+    if(!await confirmSheet('¿Eliminar este elemento?','Se borran sus datos y fotos.','Eliminar',true))return;
+    onLeave=null;window.__flush=null;clearTimeout(timer);await deleteRow(row);goBack();
+  };
+  if(!wasClosed&&!row[t.dmKey]){const el=$('#f_'+t.dmKey)||$('#f_'+t.fields[0].k);el&&setTimeout(()=>el.focus(),150);}
+}
+
+/* foto: se reduce a 1600 px (≈300 KB) + miniatura, para que la app no se ponga lenta */
+async function processPhoto(file){
+  try{
+    const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
+    const mk=(max,q)=>{const sc=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+      c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return new Promise(r=>c.toBlob(b=>r({b,w:c.width,h:c.height}),'image/jpeg',q));};
+    const big=await mk(1600,.8),th=await mk(240,.7);
+    if(bmp.close)bmp.close();
+    return {blob:big.b||file,thumb:th.b,w:big.w,h:big.h};
+  }catch(e){return {blob:file,thumb:null,w:1600,h:1200};}
+}
+
+/* ================== EXPORTAR ================== */
+function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[data-src="${src}"]`))return res();const s=document.createElement('script');s.src=src;s.dataset.src=src;s.onload=res;s.onerror=()=>rej(new Error('no se pudo cargar '+src));document.head.appendChild(s);});}
+const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b);});
+const byDm=(a,b)=>(dmOf(a)-dmOf(b))||(a.seq-b.seq);
+
+async function buildExport(lev,rows,tipos,withPhotos,progress){
+  await loadScript('lib/exceljs.min.js');await loadScript('lib/jszip.min.js');
+  const zip=new JSZip();const errs=[];const used={};let nfotos=0;
+  const base=slug(lev.tramo||lev.ruta||lev.proyecto)||'levantamiento';
+  for(let i=0;i<tipos.length;i++){
+    const t=TYPE[tipos[i]];
+    progress(`Preparando ${t.name} (${i+1} de ${tipos.length})…`);
+    const items=rows.filter(r=>r.closed&&r.kind===t.id).sort(byDm);
+    const dms=items.map(dmOf).filter(n=>!isNaN(n));
+    const dmsF=items.map(r=>Number(r.dm2||r[t.dmKey])).filter(n=>!isNaN(n));
+    const head={proyecto:lev.proyecto,ruta:lev.ruta,tramo:lev.tramo,responsable:lev.responsable,
+      de:lev.de||(dms.length?Math.min(...dms):''),a:lev.a||(dmsF.length?Math.max(...dmsF):'')};
+    try{
+      const tpl=await (await fetch('plantillas/'+t.file)).arrayBuffer();
+      const photosOf=async it=>{const out=[];for(const p of await dbBy('photos','rowId',it.id))out.push({slot:p.slot||'foto',w:p.w||1600,h:p.h||1200,base64:await blobB64(p.blob)});return out;};
+      const buf=await MonoExport.fillTemplate(ExcelJS,tpl,t,head,items,photosOf);
+      zip.file(`Monografia_${slug(t.name)}_${base}${head.de!==''?`_${head.de}-${head.a}`:''}.xlsx`,buf);
+    }catch(e){errs.push(t.name+': '+e.message);}
+    if(withPhotos){
+      for(const it of items)for(const p of (await dbBy('photos','rowId',it.id)).sort((a,b)=>a.ts-b.ts)){
+        let n='IMG_'+stamp(p.ts),k=n;used[n]=(used[n]||0)+1;if(used[n]>1)k=n+'_'+used[n];
+        zip.file('fotos/'+k+'.jpg',p.blob);nfotos++;
+      }
+    }
+    await new Promise(r=>setTimeout(r,0));
+  }
+  progress('Comprimiendo…');
+  const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
+  const fecha=stamp(Date.now()).slice(0,8);
+  return {name:`Monografias_${base}_${fecha}.zip`,blob,errs,nfotos};
+}
+
+function exportSheet(lev,rows,done){
+  const counts={};rows.filter(r=>r.closed).forEach(r=>counts[r.kind]=(counts[r.kind]||0)+1);
+  const ids=Object.keys(counts).filter(id=>TYPE[id]);
+  const drafts=rows.filter(r=>!r.closed).length;
+  if(!ids.length){toast('No hay elementos guardados para exportar',true);return;}
+  const s=sheet(`<h2>Exportar</h2>
+    <div class="muted" style="margin-bottom:10px">Se arma una planilla Excel por tipo, con el formato original.${drafts?` Los ${drafts} borradores sin guardar no se incluyen.`:''}</div>
+    ${ids.map(id=>`<label class="chk"><input type="checkbox" data-tipo="${id}" checked> ${TYPE[id].ico} ${esc(TYPE[id].name)} <span class="muted" style="margin-left:auto">${counts[id]}</span></label>`).join('')}
+    <label class="chk" style="margin-top:10px;background:var(--soft)"><input type="checkbox" id="wp" checked> Incluir fotos (carpeta "fotos")</label>
+    <div class="hint">Las fotos van como IMG_AAAAMMDD_HHMMSS.jpg. En obras de arte transversales, además quedan pegadas dentro del Excel.</div>
+    <div class="gridb"><button class="btn" data-go>Exportar</button><button class="btn sec" data-x>Cerrar</button></div>
+    <div class="hint" id="msg" style="font-size:15px;font-weight:700"></div>`);
+  const msg=t=>{$('#msg',s.el).textContent=t;};
+  s.el.querySelector('[data-x]').onclick=s.close;
+  s.el.querySelector('[data-go]').onclick=async()=>{
+    const tipos=[...s.el.querySelectorAll('[data-tipo]')].filter(c=>c.checked).map(c=>c.dataset.tipo);
+    if(!tipos.length){toast('Marca al menos un tipo',true);return;}
+    const btn=s.el.querySelector('[data-go]');btn.disabled=true;
+    try{
+      const out=await buildExport(lev,rows,tipos,$('#wp',s.el).checked,msg);
+      const file=new File([out.blob],out.name,{type:'application/zip'});
+      let ok=false;
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        try{await navigator.share({files:[file],title:out.name});ok=true;}catch(e){if(e.name==='AbortError'){msg('');btn.disabled=false;return;}}
+      }
+      if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(out.blob);a.download=out.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);}
+      lev.lastExport=Date.now();lev.updated=Math.min(lev.updated,lev.lastExport);await dbPut('levs',lev);
+      s.close();done();
+      if(out.errs.length)toast('Ojo, no salió: '+out.errs.join('; '),true);
+      if(ok){toast('Exportado ✓');return;}
+      const h=sheet(`<h2>✓ Guardado en Descargas</h2>
+        <div class="card" style="margin-top:10px"><b>${esc(out.name)}</b><div class="muted">${tipos.length} planilla(s)${out.nfotos?' · '+out.nfotos+' fotos':''}</div></div>
+        <div style="font-weight:800;margin-top:6px">Para mandarlo:</div>
+        <div class="card" style="margin-top:8px"><b>Drive:</b> abre Drive → <b>＋</b> → <b>Subir</b> → <b>Descargas</b> → elige el archivo. Sin señal queda en cola y se sube solo después.</div>
+        <div class="card"><b>WhatsApp:</b> en el chat → <b>📎 Adjuntar</b> → <b>Documento</b> → elige el archivo.</div>
+        <div class="card"><b>Correo:</b> adjuntar → <b>Descargas</b> → elige el archivo.</div>
+        <div class="gridb"><button class="btn" data-x>Entendido</button></div>`);
+      h.el.querySelector('[data-x]').onclick=h.close;
+    }catch(e){msg('Error al exportar: '+e.message);btn.disabled=false;}
+  };
+}
+
+/* ================== arranque ================== */
+(async()=>{
+  await openDB();
+  await migrate();
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(!history.state)history.replaceState({d:0},'',location.hash||'#/');
+  route();
+})();
+</script>
+</body>
+</html>
