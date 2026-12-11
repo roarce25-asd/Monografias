@@ -46,6 +46,17 @@ input.t:focus,textarea.t:focus{outline:0;border-color:var(--pri)}
 .err .opt,input.t.err{border-color:var(--bad)}
 .item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;font:inherit;color:inherit;cursor:pointer}
 .item:active{background:#eef5f2}
+.item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s,background .15s}
+.item.pressing{transform:scale(.97);background:#e3efe9}
+.lpm{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.lpm button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;border-radius:18px;border:2px solid var(--line);background:#fff;font:700 16px system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.lpm button .e{font-size:32px;line-height:1}
+.lpm button.del{color:var(--bad);border-color:#e9b8b3}
+.info{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:12px;font-size:15px}
+.info div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #eee}
+.info div:last-child{border-bottom:0}
+.info b{font-weight:700;color:var(--mut)}
+.info span{text-align:right}
 .item .ico{font-size:26px;line-height:1.2;width:32px;text-align:center}
 .item .bd{flex:1;min-width:0}
 .item .a{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:17px}
@@ -197,6 +208,48 @@ function confirmSheet(title,msg,okLabel,danger){
 }
 function setView(html){root.innerHTML=html;window.scrollTo(0,0);}
 
+/* ---- mantener presionado: menú con información y eliminar (con doble confirmación) ---- */
+function bindPress(el,onTap,onLong){
+  let t=null,sx=0,sy=0,fired=false;
+  const cancel=()=>{clearTimeout(t);t=null;el.classList.remove('pressing');};
+  el.addEventListener('pointerdown',e=>{fired=false;sx=e.clientX;sy=e.clientY;el.classList.add('pressing');
+    t=setTimeout(()=>{fired=true;el.classList.remove('pressing');try{navigator.vibrate&&navigator.vibrate(35)}catch(_){}onLong();},550);});
+  el.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10)cancel();});
+  el.addEventListener('pointerup',cancel);el.addEventListener('pointercancel',cancel);el.addEventListener('pointerleave',cancel);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('click',e=>{if(fired){e.preventDefault();fired=false;return;}onTap();});
+}
+const fechaHora=ts=>ts?new Date(ts).toLocaleString('es-CL',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const infoRows=rows=>`<div class="info">${rows.filter(Boolean).map(([k,v])=>`<div><b>${esc(k)}</b><span>${v}</span></div>`).join('')}</div>`;
+/* opts: {title, sub, info: [[clave,valorHTML],...], what, detail, onDelete} */
+function pressMenu(o){
+  const s=sheet(`<h2>${esc(o.title)}</h2>${o.sub?`<div class="muted">${esc(o.sub)}</div>`:''}
+    <div class="lpm"><button data-i><span class="e">ⓘ</span>Información</button><button class="del" data-d><span class="e">🗑</span>Eliminar</button></div>
+    <div id="inf"></div><div class="gridb"><button class="btn sec" data-x>Cerrar</button></div>`);
+  s.el.querySelector('[data-x]').onclick=s.close;
+  s.el.querySelector('[data-i]').onclick=()=>{const b=$('#inf',s.el);b.innerHTML=b.innerHTML?'':infoRows(o.info);};
+  s.el.querySelector('[data-d]').onclick=async()=>{
+    s.close();
+    // 1ª confirmación
+    const ok1=await new Promise(res=>{
+      const c=sheet(`<h2>¿Eliminar ${esc(o.what)}?</h2><div class="muted">${o.detail||''}</div>
+        <div class="gridb"><button class="btn bad" data-ok>🗑 Eliminar</button><button class="btn sec" data-no>Cancelar</button></div>`);
+      let done=false;const fin=v=>{if(done)return;done=true;c.onclose=null;c.close();res(v)};c.onclose=()=>fin(false);
+      c.el.querySelector('[data-ok]').onclick=()=>fin(true);c.el.querySelector('[data-no]').onclick=()=>fin(false);});
+    if(!ok1)return;
+    // 2ª confirmación: el botón de eliminar queda abajo, donde antes estaba "Cancelar", para que un doble toque no borre
+    const ok2=await new Promise(res=>{
+      const c=sheet(`<h2>⚠ Confirmación final</h2><div class="muted">Se eliminará ${esc(o.what)} de este teléfono. <b>No se puede deshacer.</b></div>
+        <div class="gridb"><button class="btn sec" data-no>No, volver</button><button class="btn bad" data-ok>Sí, eliminar definitivamente</button></div>`);
+      let done=false;const fin=v=>{if(done)return;done=true;c.onclose=null;c.close();res(v)};c.onclose=()=>fin(false);
+      c.el.querySelector('[data-ok]').onclick=()=>fin(true);c.el.querySelector('[data-no]').onclick=()=>fin(false);});
+    if(!ok2)return;
+    await o.onDelete();toast('Eliminado');
+  };
+}
+const countPhotos=rs=>rs.reduce((a,r)=>a+Object.keys(r.ph||{}).length,0);
+const byTypeTxt=rs=>{const c={};rs.forEach(r=>c[r.kind]=(c[r.kind]||0)+1);return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([id,n])=>`${TYPE[id]?TYPE[id].ico+' '+esc(TYPE[id].short):id}: ${n}`).join('<br>')||'—';};
+
 /* ================== navegación propia (el botón atrás de Android funciona bien) ================== */
 let onLeave=null;
 const curDepth=()=>(history.state&&history.state.d)||0;
@@ -236,7 +289,17 @@ async function viewHome(){
   setView(`<div class="top"><h1>Monografías de terreno</h1></div>
   <main><h3 class="h">Proyectos</h3>${cards||'<div class="card muted">Todavía no hay proyectos. Crea uno para empezar; adentro se ordena por días.</div>'}</main>
   <div class="foot"><div><button class="btn" id="new">＋ Nuevo proyecto</button></div></div>`);
-  root.querySelectorAll('.item').forEach(b=>b.onclick=()=>go('/l/'+b.dataset.id));
+  root.querySelectorAll('.item').forEach(b=>bindPress(b,()=>go('/l/'+b.dataset.id),()=>{
+    const l=levs.find(x=>x.id===b.dataset.id);const all=rows.filter(r=>r.levId===l.id);const rs=all.filter(r=>r.closed);
+    const dias=[...new Set(rs.map(r=>r.dia))].sort();const pend=pendingDays(l,all).length;
+    pressMenu({title:l.proyecto||l.tramo||'Proyecto sin nombre',sub:[l.ruta&&'Ruta '+l.ruta,l.tramo].filter(Boolean).join(' · '),
+      info:[['Elementos guardados',rs.length],all.length>rs.length&&['Borradores',all.length-rs.length],['Fotos',countPhotos(rs)],['Días de terreno',dias.length],
+        dias.length&&['Primer día',esc(dayLabel(dias[0]))],dias.length>1&&['Último día',esc(dayLabel(dias[dias.length-1]))],
+        ['Días sin exportar',pend?`<span style="color:var(--warn)">${pend}</span>`:'0'],['Por tipo',byTypeTxt(rs)],['Responsable',esc(l.responsable||'—')],['Creado',esc(fechaHora(l.created))]],
+      what:'el proyecto “'+(l.proyecto||l.tramo||'sin nombre')+'”',
+      detail:`Se borran sus ${dias.length} día(s), ${all.length} elemento(s) y ${countPhotos(all)} foto(s).${pend?` <b style="color:var(--bad)">Ojo: ${pend} día(s) no se han exportado.</b>`:''}`,
+      onDelete:async()=>{for(const r of all)await deleteRow(r);await dbDel('levs',l.id);viewHome();}});
+  }));
   $('#new').onclick=async()=>{
     const last=levs[0]||{};
     const l={id:uid(),proyecto:last.proyecto||'',ruta:last.ruta||'',tramo:'',responsable:last.responsable||'',de:'',a:'',created:Date.now(),updated:Date.now(),lastExport:0};
@@ -279,7 +342,17 @@ async function viewProject(levId){
   </main>
   <div class="foot"><div><button class="btn" id="today">📅 ${byDay[hoy]?'Continuar hoy':'Empezar hoy'} (${esc(dayShort(hoy))})</button></div></div>`);
   $('#back').onclick=()=>back('/');
-  root.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>go(`/l/${levId}/d/${b.dataset.d}`));
+  root.querySelectorAll('.item[data-d]').forEach(b=>bindPress(b,()=>go(`/l/${levId}/d/${b.dataset.d}`),()=>{
+    const d=b.dataset.d;const all=byDay[d]||[];const rs=all.filter(r=>r.closed);const dms=rs.map(dmOf).filter(n=>!isNaN(n));
+    const seqs=rs.map(r=>r.seq).filter(Boolean).sort((a,b)=>a-b);const ex=(lev.exp||{})[d];
+    pressMenu({title:dayLabel(d),sub:lev.proyecto||lev.tramo||'',
+      info:[['Elementos guardados',rs.length],all.length>rs.length&&['Borradores',all.length-rs.length],['Fotos',countPhotos(rs)],
+        dms.length&&['Rango de Dm',`${Math.min(...dms)} – ${Math.max(...dms)}`],seqs.length&&['Primer registro',esc(fechaHora(seqs[0]))],seqs.length&&['Último registro',esc(fechaHora(seqs[seqs.length-1]))],
+        ['Exportado',pend.has(d)?`<span style="color:var(--warn)">${ex?'hay cambios después de '+esc(fechaHora(ex)):'no'}</span>`:esc(fechaHora(ex))],['Por tipo',byTypeTxt(rs)]],
+      what:'el día '+dayLabel(d),
+      detail:`Se borran ${all.length} elemento(s) y ${countPhotos(all)} foto(s) de ese día.${pend.has(d)?' <b style="color:var(--bad)">Ojo: este día no está exportado.</b>':''}`,
+      onDelete:async()=>{for(const r of all)await deleteRow(r);viewProject(levId);}});
+  }));
   $('#today').onclick=()=>go(`/l/${levId}/d/${hoy}`);
   $('#hdr').onclick=()=>headerSheet(lev,()=>viewProject(levId));
   $('#exp').onclick=()=>exportSheet(lev,rows,()=>viewProject(levId),null);
@@ -318,12 +391,23 @@ async function viewLev(levId,dia){
       <div class="muted">${esc(lev.proyecto||lev.tramo||'Proyecto')}</div></div>
     ${chips}${rows.length>1?`<div class="filters" id="ord"><span class="muted" style="align-self:center">Ordenar:</span><button class="opt ${orden==='dm'?'on':''}" data-o="dm">Por Dm (mayor arriba)</button><button class="opt ${orden==='hora'?'on':''}" data-o="hora">Últimos registrados</button></div>`:''}${list||'<div class="card muted">Aún no hay elementos. Toca <b>＋ Agregar</b>.</div>'}
     ${more?`<button class="btn sec" id="more">Mostrar más</button>`:''}
+    ${rows.length?'<div class="hint" style="text-align:center;margin-top:10px">Mantén presionado un elemento para ver su información o eliminarlo.</div>':''}
   </main>
   <div class="foot"><div>
     ${rec.length?`<div class="quick">${rec.map(id=>`<button class="btn" data-q="${id}"><b>${TYPE[id].ico}</b>${esc(TYPE[id].short)}</button>`).join('')}</div>`:''}
     <button class="btn" id="add">＋ Agregar elemento</button></div></div>`);
   $('#back').onclick=()=>back('/l/'+levId);
-  root.querySelectorAll('.item').forEach(b=>b.onclick=()=>go(`/l/${levId}/d/${dia}/r/${b.dataset.r}`));
+  root.querySelectorAll('.item[data-r]').forEach(b=>bindPress(b,()=>go(`/l/${levId}/d/${dia}/r/${b.dataset.r}`),async()=>{
+    const r=rows.find(x=>x.id===b.dataset.r);const t=TYPE[r.kind];
+    const phs=(await dbBy('photos','rowId',r.id)).sort((a,b)=>a.ts-b.ts);
+    pressMenu({title:`${t.ico} ${t.short} · ${dmTxt(r)}`,sub:summary(t,r),
+      info:[['Tipo',esc(t.name)],['Ubicación',esc(dmTxt(r))+(r.lado?' · '+(r.lado==='D'?'Derecho':'Izquierdo'):'')],['Tomado el',esc(fechaHora(r.seq))],
+        r.updated&&r.updated-r.seq>60000&&['Última modificación',esc(fechaHora(r.updated))],
+        ['Fotos',phs.length?phs.map(p=>`${esc((t.photos.find(s=>s.k===(p.slot||'foto'))||{label:'Foto'}).label)}: ${hhmmss(p.ts).replace(/(\d\d)(\d\d)(\d\d)/,'$1:$2:$3')}`).join('<br>'):'<span style="color:var(--warn)">sin foto</span>'],
+        r.dscn&&['N° DSCN',esc(r.dscn)],['Estado',r.closed?'Guardado':'<span style="color:var(--warn)">Borrador sin guardar</span>']],
+      what:`este ${t.short.toLowerCase()} (${dmTxt(r)})`,detail:`Se borran sus datos y ${phs.length} foto(s).`,
+      onDelete:async()=>{await deleteRow(r);viewLev(levId,dia);}});
+  }));
   root.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filtro=b.dataset.f||null;viewLev(levId,dia);});
   root.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{LS.set('orden',b.dataset.o);viewLev(levId,dia);});
   const mb=$('#more');if(mb)mb.onclick=()=>{const y=window.scrollY;window.__lim={lev:levId+dia,n:LIM+300};viewLev(levId,dia).then(()=>window.scrollTo(0,y));};
@@ -357,17 +441,11 @@ function headerSheet(lev,done,isNew){
     <div class="inrow"><div style="flex:1">${f('de','De Dm','automático','numeric')}</div><div style="flex:1">${f('a','A Dm','automático','numeric')}</div></div>
     <div class="hint">Si dejas De/A Dm vacíos, cada planilla usa el primer y último Dm de sus elementos.</div>
     <div class="hint">Al exportar, cada planilla se ordena por Dm en el sentido de avance de la ruta (Dm creciente), así un elemento tomado otro día queda en su lugar.</div>
-    <div class="gridb"><button class="btn" data-ok>Guardar</button>${isNew?'':'<button class="btn bad" data-del>Eliminar proyecto</button>'}</div>`);
+    <div class="gridb"><button class="btn" data-ok>Guardar</button></div>
+    ${isNew?'':'<div class="hint">Para eliminar el proyecto, mantén presionado su nombre en la pantalla de inicio.</div>'}`);
   s.el.querySelector('[data-ok]').onclick=async()=>{
     s.el.querySelectorAll('input[data-k]').forEach(i=>lev[i.dataset.k]=i.value.trim());
     lev.updated=Date.now();await dbPut('levs',lev);s.close();done();
-  };
-  const d=s.el.querySelector('[data-del]');
-  if(d)d.onclick=async()=>{
-    s.close();
-    if(!await confirmSheet('¿Eliminar todo el proyecto?','Se borran todos los días, elementos y fotos de este teléfono. No se puede deshacer.','Sí, eliminar',true))return;
-    for(const r of await dbBy('rows','levId',lev.id))await deleteRow(r);
-    await dbDel('levs',lev.id);swap('/');
   };
 }
 
@@ -426,7 +504,7 @@ async function viewRow(levId,rowId){
   const photoBlock=`<label class="l">${t.photos.length>1?'Fotografías':'Fotografía'}</label><div class="slots" id="slots"></div>
     <input id="file" type="file" accept="image/*" capture="environment" hidden>`;
   const num=all.filter(r=>r.closed&&r.kind===row.kind).length+(wasClosed?0:1);
-  setView(`<div class="top"><button class="ib" id="back">←</button><h1>${t.ico} ${esc(t.short)}${wasClosed?' (editar)':' N° '+num}</h1>${wasClosed?'<button class="ib" id="del" title="Eliminar">🗑</button>':''}</div>
+  setView(`<div class="top"><button class="ib" id="back">←</button><h1>${t.ico} ${esc(t.short)}${wasClosed?' (editar)':' N° '+num}</h1></div>
   <main>
     ${fs.slice(0,cut).map(renderField).join('')}
     ${photoBlock}
@@ -534,11 +612,6 @@ async function viewRow(levId,rowId){
     if(wasClosed){toast('Cambios guardados ✓');goBack();return;}
     toast(t.short+' guardado ✓');
     swap(`/l/${levId}/d/${row.dia}/nuevo`);
-  };
-  const dl=$('#del');
-  if(dl)dl.onclick=async()=>{
-    if(!await confirmSheet('¿Eliminar este elemento?','Se borran sus datos y fotos.','Eliminar',true))return;
-    onLeave=null;window.__flush=null;clearTimeout(timer);await deleteRow(row);goBack();
   };
   if(!wasClosed&&!row[t.dmKey]){const el=$('#f_'+t.dmKey)||$('#f_'+t.fields[0].k);el&&setTimeout(()=>el.focus(),150);}
 }
