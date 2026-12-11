@@ -18,7 +18,7 @@
    x: columna donde se escribe, o [columna, filas hacia abajo desde la fila del elemento]
    ========================================================================== */
 (function (g) {
-  const LADO = { k: 'lado', t: 'lado', label: 'Lado', req: true };
+  const LADO = { k: 'lado', t: 'lado', label: 'Lado' };
   const EST = [['B', 'Bueno'], ['R', 'Regular'], ['M', 'Malo']];
   const estadoX = (b, r, m, label = 'Estado') => ({ k: 'estado', t: 'one', label, opts: [['B', 'Bueno', b], ['R', 'Regular', r], ['M', 'Malo', m]] });
   const estadoT = (x, k = 'estado', label = 'Estado') => ({ k, t: 'one', label, x, opts: EST });
@@ -228,7 +228,7 @@
       hdr: H('C5', 'C6', 'C7', 'K5', 'K6', 'N6', 'N8'),
       page: 27, first: 16, step: 1, per: 12,
       fields: [
-        DM('A'), { k: 'lado', t: 'ladoX', label: 'Lado', req: true, opts: [['I', 'Izquierdo', 'B'], ['D', 'Derecho', 'C']] },
+        DM('A'), { k: 'lado', t: 'ladoX', label: 'Lado', opts: [['I', 'Izquierdo', 'B'], ['D', 'Derecho', 'C']] },
         DIST('D'),
         { k: 'tipo', t: 'one', label: 'Tipo', opts: [['alc', 'Alcantarillado', 'E'], ['ap', 'Agua potable', 'F'], ['otro', 'Otro', 'G']] },
         { k: 'tapa', t: 'one', label: 'Material de la tapa', opts: [['hormigon', 'Hormigón', 'H'], ['acero', 'Acero', 'I'], ['madera', 'Madera', 'J']] },

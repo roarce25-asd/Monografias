@@ -29,6 +29,9 @@ main{padding:12px;flex:1;padding-bottom:150px}
 .btn[disabled]{opacity:.5}
 label.l{display:block;font-weight:700;margin:16px 2px 6px;font-size:15px;color:var(--mut)}
 label.l .req{color:var(--bad)}
+label.l.falta{color:var(--warn)}
+label.l.falta::after{content:"  ← falta";font-weight:600;font-size:13px}
+.prog{background:rgba(255,255,255,.18);border-radius:10px;padding:4px 10px;font:700 14px system-ui,sans-serif;white-space:nowrap;margin-right:4px}
 .sec{margin:22px 2px 0;padding-top:12px;border-top:2px solid var(--line);font-weight:800;font-size:16px;color:var(--priD);text-transform:uppercase;letter-spacing:.03em}
 .inrow{display:flex;align-items:center;gap:8px}
 .unit{font-weight:700;color:var(--mut);min-width:20px}
@@ -486,15 +489,15 @@ async function viewRow(levId,rowId){
     const id='f_'+f.k;
     switch(f.t){
       case 'dm':{const ph=f.k==='dm'&&prevAny&&prevAny.dm?'anterior: '+prevAny.dm:'ej. 59839';
-        return `<label class="l">${esc(f.label)}${req(f)}</label><input class="t" id="${id}" data-k="${f.k}" data-kind="dm" inputmode="numeric" autocomplete="off" placeholder="${esc(ph)}" value="${esc(val(f.k))}">`;}
-      case 'num':return `<label class="l">${esc(f.label)}${req(f)}</label><div class="inrow"><input class="t" id="${id}" data-k="${f.k}" data-kind="${f.int?'int':'num'}" inputmode="${f.int?'numeric':'decimal'}" autocomplete="off" value="${esc(val(f.k))}">${f.unit?`<span class="unit">${esc(f.unit)}</span>`:''}</div>${sugs(f)}`;
-      case 'text':return `<label class="l">${esc(f.label)}${req(f)}</label><input class="t" style="font-size:19px" id="${id}" data-k="${f.k}" data-kind="text" ${f.num?'inputmode="decimal"':''} autocomplete="off" placeholder="${esc(f.ph||'')}" value="${esc(val(f.k))}">${sugs(f)}`;
-      case 'area':return `<label class="l">${esc(f.label)}</label><textarea class="t" id="${id}" data-k="${f.k}" data-kind="text" placeholder="opcional">${esc(val(f.k))}</textarea>`;
-      case 'lado':return `<label class="l" >${esc(f.label)}${req(f)}</label><div class="seg" data-one="${f.k}">${[['D','Derecho'],['I','Izquierdo']].map(o=>`<button type="button" class="opt ${val(f.k)===o[0]?'on':''}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
+        return `<label class="l" data-lab="${f.k}">${esc(f.label)}${req(f)}</label><input class="t" id="${id}" data-k="${f.k}" data-kind="dm" inputmode="numeric" autocomplete="off" placeholder="${esc(ph)}" value="${esc(val(f.k))}">`;}
+      case 'num':return `<label class="l" data-lab="${f.k}">${esc(f.label)}${req(f)}</label><div class="inrow"><input class="t" id="${id}" data-k="${f.k}" data-kind="${f.int?'int':'num'}" inputmode="${f.int?'numeric':'decimal'}" autocomplete="off" value="${esc(val(f.k))}">${f.unit?`<span class="unit">${esc(f.unit)}</span>`:''}</div>${sugs(f)}`;
+      case 'text':return `<label class="l" data-lab="${f.k}">${esc(f.label)}${req(f)}</label><input class="t" style="font-size:19px" id="${id}" data-k="${f.k}" data-kind="text" ${f.num?'inputmode="decimal"':''} autocomplete="off" placeholder="${esc(f.ph||'')}" value="${esc(val(f.k))}">${sugs(f)}`;
+      case 'area':return `<label class="l" data-lab="${f.k}">${esc(f.label)}</label><textarea class="t" id="${id}" data-k="${f.k}" data-kind="text" placeholder="opcional">${esc(val(f.k))}</textarea>`;
+      case 'lado':return `<label class="l" data-lab="${f.k}">${esc(f.label)}${req(f)}</label><div class="seg" data-one="${f.k}">${[['D','Derecho'],['I','Izquierdo']].map(o=>`<button type="button" class="opt ${val(f.k)===o[0]?'on':''}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
       case 'ladoX':case 'one':{const many=f.opts.length>4;
-        return `<label class="l">${esc(f.label)}${req(f)}</label><div class="${many?'chips':'seg'}" data-one="${f.k}">${f.opts.map(o=>`<button type="button" class="opt ${val(f.k)===o[0]?'on':''}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>`;}
-      case 'many':return `<label class="l">${esc(f.label)} <span class="muted" style="font-weight:500">(puedes marcar varios)</span></label><div class="chips" data-many="${f.k}">${f.opts.map(o=>`<button type="button" class="opt ${(row[f.k]||[]).includes(o[0])?'on':''}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>`;
-      case 'dscn':return `<label class="l">${esc(f.label)} <span class="muted" style="font-weight:500">(se llena solo con la hora de la foto)</span></label><input class="t" id="${id}" data-k="${f.k}" data-kind="dscn" inputmode="numeric" autocomplete="off" placeholder="HHMMSS" value="${esc(val(f.k))}">`;
+        return `<label class="l" data-lab="${f.k}">${esc(f.label)}${req(f)}</label><div class="${many?'chips':'seg'}" data-one="${f.k}">${f.opts.map(o=>`<button type="button" class="opt ${val(f.k)===o[0]?'on':''}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>`;}
+      case 'many':return `<label class="l" data-lab="${f.k}">${esc(f.label)} <span class="muted" style="font-weight:500">(puedes marcar varios)</span></label><div class="chips" data-many="${f.k}">${f.opts.map(o=>`<button type="button" class="opt ${(row[f.k]||[]).includes(o[0])?'on':''}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>`;
+      case 'dscn':return `<label class="l" data-lab="${f.k}">${esc(f.label)} <span class="muted" style="font-weight:500">(se llena solo con la hora de la foto)</span></label><input class="t" id="${id}" data-k="${f.k}" data-kind="dscn" inputmode="numeric" autocomplete="off" placeholder="HHMMSS" value="${esc(val(f.k))}">`;
     }
     return '';
   };
@@ -504,7 +507,7 @@ async function viewRow(levId,rowId){
   const photoBlock=`<label class="l">${t.photos.length>1?'Fotografías':'Fotografía'}</label><div class="slots" id="slots"></div>
     <input id="file" type="file" accept="image/*" capture="environment" hidden>`;
   const num=all.filter(r=>r.closed&&r.kind===row.kind).length+(wasClosed?0:1);
-  setView(`<div class="top"><button class="ib" id="back">←</button><h1>${t.ico} ${esc(t.short)}${wasClosed?' (editar)':' N° '+num}</h1></div>
+  setView(`<div class="top"><button class="ib" id="back">←</button><h1>${t.ico} ${esc(t.short)}${wasClosed?' (editar)':' N° '+num}</h1><span class="prog" id="prog"></span></div>
   <main>
     ${fs.slice(0,cut).map(renderField).join('')}
     ${photoBlock}
@@ -516,7 +519,13 @@ async function viewRow(levId,rowId){
   /* guardado automático: si se cierra la app, no se pierde lo escrito */
   let timer=null,dirty=false;
   const doSave=async()=>{if(!dirty)return;dirty=false;row.updated=Date.now();await dbPut('rows',row);await touchLev(levId);};
-  const save=()=>{dirty=true;clearTimeout(timer);timer=setTimeout(doSave,250)};
+  /* avance: cuántos datos van llenos (sin contar N° DSCN ni observaciones) */
+  const countable=t.fields.filter(f=>f.k&&f.t!=='dscn'&&f.k!=='obs');
+  const isFilled=f=>{const v=row[f.k];return !(v==null||v===''||(Array.isArray(v)&&!v.length));};
+  const updProg=()=>{const el=$('#prog');if(!el)return;const n=countable.filter(isFilled).length;
+    const np=t.photos.filter(s=>photos[s.k]).length;el.textContent=`${n}/${countable.length} · 📷${np}/${t.photos.length}`;
+    root.querySelectorAll('label.l.falta').forEach(l=>{const f=t.byKey[l.dataset.lab];if(f&&isFilled(f))l.classList.remove('falta');});};
+  const save=()=>{dirty=true;clearTimeout(timer);timer=setTimeout(doSave,250);updProg();};
   const flush=async()=>{clearTimeout(timer);await doSave();};
   window.__flush=flush;
   const isEmpty=()=>{for(const f of t.fields){if(!f.k||f.k==='lado'||f.t==='dscn')continue;const v=row[f.k];if(v!=null&&v!==''&&!(Array.isArray(v)&&!v.length))return false;}return !Object.keys(row.ph).length;};
@@ -586,7 +595,7 @@ async function viewRow(levId,rowId){
     await dbPut('photos',p);photos[k]=p;row.ph[k]={id:p.id,ts};
     syncDscn();renderSlots();save();toast('Foto guardada ✓');
   };
-  renderSlots();
+  renderSlots();updProg();
 
   const cp=$('#copy');
   if(cp)cp.onclick=async()=>{
@@ -599,15 +608,31 @@ async function viewRow(levId,rowId){
   const goBack=()=>back(`/l/${levId}/d/${row.dia}`);
   $('#back').onclick=goBack;
   $('#ok').onclick=async()=>{
-    const miss=[];
-    for(const f of t.fields){
-      if(!f.req)continue;const v=row[f.k];
-      if(v==null||v===''){miss.push(f.label);const el=$('#f_'+f.k)||root.querySelector(`[data-one="${f.k}"]`);el&&el.classList.add('err');}
+    // sin Dm no hay toma de datos
+    const req=t.fields.filter(f=>f.req&&!isFilled(f));
+    if(req.length){req.forEach(f=>{const el=$('#f_'+f.k);el&&el.classList.add('err');});
+      toast('Falta: '+req.map(f=>f.label).join(', '),true);const el=$('#f_'+req[0].k);el&&(el.scrollIntoView({behavior:'smooth',block:'center'}),el.focus());return;}
+    const llenos=countable.filter(isFilled).length;
+    const missPh=t.photos.filter(s=>!photos[s.k]);
+    const avisos=[];
+    if(llenos/countable.length<0.5)avisos.push(`Solo hay <b>${llenos} de ${countable.length}</b> datos llenos.`);
+    if(missPh.length===t.photos.length)avisos.push('No tiene <b>foto</b>.');
+    else if(missPh.length)avisos.push('Falta foto: <b>'+missPh.map(s=>esc(s.label)).join(', ')+'</b>.');
+    if(avisos.length){
+      const r=await new Promise(res=>{
+        const c=sheet(`<h2>¿Guardar con datos incompletos?</h2><div class="card" style="margin-top:10px">${avisos.map(x=>'• '+x).join('<br>')}</div>
+          <div class="gridb"><button class="btn" data-c>✎ Completar datos</button><button class="btn sec" data-g>Guardar igual</button></div>`);
+        let done=false;const fin=v=>{if(done)return;done=true;c.onclose=null;c.close();res(v)};c.onclose=()=>fin('c');
+        c.el.querySelector('[data-c]').onclick=()=>fin('c');c.el.querySelector('[data-g]').onclick=()=>fin('g');});
+      if(r!=='g'){
+        // marcar lo que falta y llevar al primero
+        const vac=countable.filter(f=>!isFilled(f));
+        vac.forEach(f=>{const l=root.querySelector(`label[data-lab="${f.k}"]`);l&&l.classList.add('falta');});
+        const first=missPh.length===t.photos.length?$('#slots'):(vac[0]&&root.querySelector(`label[data-lab="${vac[0].k}"]`));
+        first&&first.scrollIntoView({behavior:'smooth',block:'center'});
+        return;
+      }
     }
-    if(miss.length){toast('Falta: '+miss.join(', '),true);window.scrollTo({top:0,behavior:'smooth'});return;}
-    const missing=t.photos.filter(s=>!photos[s.k]);
-    if(missing.length===t.photos.length&&!await confirmSheet('Este elemento no tiene foto','¿Guardarlo igual?','Guardar sin foto'))return;
-    if(missing.length&&missing.length<t.photos.length&&!await confirmSheet('Faltan fotos','Falta: '+missing.map(s=>s.label).join(', ')+'. ¿Guardar igual?','Guardar igual'))return;
     row.closed=true;dirty=true;await flush();onLeave=null;window.__flush=null;
     if(wasClosed){toast('Cambios guardados ✓');goBack();return;}
     toast(t.short+' guardado ✓');
