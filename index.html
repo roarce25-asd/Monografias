@@ -12,7 +12,7 @@
 <style>
 :root{--bg:#f3f0e8;--card:#fff;--ink:#16211f;--mut:#5d6b68;--pri:#0f6b5c;--priD:#0b4f44;--acc:#d9731a;--line:#d6d0c2;--ok:#2e7d32;--warn:#a85f00;--bad:#b3261e;--soft:#e6efec}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.35 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif}
 .app{max-width:640px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
 .top{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;display:flex;align-items:center;gap:4px;padding:8px;padding-top:calc(8px + env(safe-area-inset-top))}
 .top h1{font-size:18px;margin:0 4px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -27,21 +27,27 @@ main{padding:12px;flex:1;padding-bottom:150px}
 .btn.acc{background:var(--acc)}
 .btn.sm{min-height:46px;font-size:16px}
 .btn[disabled]{opacity:.5}
-label.l{display:block;font-weight:700;margin:16px 2px 6px;font-size:15px;color:var(--mut)}
+label.l{display:block;font-weight:700;margin:14px 2px 6px;font-size:16px;color:#47524f;line-height:1.2}
 label.l .req{color:var(--bad)}
 label.l.falta{color:var(--warn)}
 label.l.falta::after{content:"  ← falta";font-weight:600;font-size:13px}
 .prog{background:rgba(255,255,255,.18);border-radius:10px;padding:4px 10px;font:700 14px system-ui,sans-serif;white-space:nowrap;margin-right:4px}
 .sec{margin:22px 2px 0;padding-top:12px;border-top:2px solid var(--line);font-weight:800;font-size:16px;color:var(--priD);text-transform:uppercase;letter-spacing:.03em}
 .inrow{display:flex;align-items:center;gap:8px}
+.half{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10px}
+.half .fld{display:flex;flex-direction:column}
+.half label.l{min-height:2.5em;display:flex;align-items:flex-end;flex-wrap:wrap}
+.half .chips.sug .opt{padding:4px 10px;min-height:38px}
+label.l.here{color:var(--pri)}
+input.t.here{border-color:var(--pri);box-shadow:0 0 0 3px rgba(15,107,92,.25)}
 .unit{font-weight:700;color:var(--mut);min-width:20px}
-input.t,textarea.t{width:100%;min-height:56px;border:2px solid var(--line);border-radius:14px;padding:10px 14px;font:600 21px system-ui,sans-serif;background:#fff;color:var(--ink)}
+input.t,textarea.t{width:100%;min-width:0;min-height:56px;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font:600 22px system-ui,sans-serif;background:#fff;color:var(--ink)}
 textarea.t{font:500 18px system-ui,sans-serif;min-height:84px}
 input.t:focus,textarea.t:focus{outline:0;border-color:var(--pri)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips.sug{margin-top:8px}
-.opt{min-height:52px;border:2px solid var(--line);background:#fff;border-radius:14px;font:700 16px system-ui,sans-serif;color:var(--ink);padding:6px 14px;cursor:pointer;text-align:center}
+.opt{min-height:52px;border:2px solid var(--line);background:#fff;border-radius:14px;font:700 17px system-ui,sans-serif;color:var(--ink);padding:6px 14px;cursor:pointer;text-align:center}
 .chips.sug .opt{min-height:40px;font-size:15px;font-weight:600;background:#f8f6f0}
 .chips.sug .opt.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 .opt.on{background:var(--pri);border-color:var(--pri);color:#fff}
@@ -1072,18 +1078,25 @@ async function viewRow(levId,rowId){
     }
     return '';
   };
-  // fotos justo después de los datos de ubicación
+  // campos numéricos cortos a media fila, para acortar el formulario
+  const isHalf=f=>f.k&&(f.t==='num'||f.t==='dm'||(f.t==='text'&&f.num));
+  const renderFields=list=>{let out='',buf=[];
+    const flush=()=>{if(!buf.length)return;
+      if(buf.length===1)out+=`<div class="fld">${renderField(buf[0])}</div>`;
+      else out+=`<div class="half">${buf.map(f=>`<div class="fld">${renderField(f)}</div>`).join('')}</div>`;buf=[];};
+    for(const f of list){if(isHalf(f))buf.push(f);else{flush();out+=`<div class="fld">${renderField(f)}</div>`;}}
+    flush();return out;};
+  // fotos al final, justo antes de guardar
   const fs=t.fields;let cut=0;while(cut<fs.length&&fs[cut].k&&['dm','lado','ladoX'].includes(fs[cut].t))cut++;
-  if(t.form)cut=2;
   const photoBlock=`<label class="l">${t.photos.length>1?'Fotografías':'Fotografía'}</label><div class="slots" id="slots"></div>
     <input id="file" type="file" accept="image/*" capture="environment" hidden>`;
   const num=all.filter(r=>r.closed&&r.kind===row.kind).length+(wasClosed?0:1);
   setView(`<div class="top"><button class="ib" id="back">←</button><h1>${t.ico} ${esc(t.short)}${wasClosed?' (editar)':' N° '+num}</h1><span class="prog" id="prog"></span></div>
   <main>
-    ${fs.slice(0,cut).map(renderField).join('')}
-    ${photoBlock}
-    ${fs.slice(cut).map(renderField).join('')}
+    ${renderFields(fs.slice(0,cut))}
     ${prevSame?`<button class="copy" id="copy" type="button">↺ Copiar datos del ${esc(t.short.toLowerCase())} anterior (${esc(dmTxt(prevSame))})</button>`:''}
+    ${renderFields(fs.slice(cut))}
+    ${photoBlock}
   </main>
   <div class="foot"><div><button class="btn" id="ok">${wasClosed?'✓ Guardar cambios':'✓ Guardar y siguiente'}</button></div></div>`);
 
@@ -1112,6 +1125,14 @@ async function viewRow(levId,rowId){
     }
   };
 
+  const inputs=[...root.querySelectorAll('input.t[data-k]')];
+  inputs.forEach((el,i)=>{el.setAttribute('enterkeyhint',i<inputs.length-1?'next':'done');
+    el.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();
+      if(!el.value.trim()){el.classList.add('err');setTimeout(()=>el.classList.remove('err'),600);return;}
+      const nx=inputs[i+1];if(!nx){el.blur();return;}
+      nx.focus({preventScroll:true});nx.scrollIntoView({behavior:'smooth',block:'center'});
+      const lb=root.querySelector(`label[data-lab="${nx.dataset.k}"]`);
+      [nx,lb].forEach(x=>{if(!x)return;x.classList.add('here');setTimeout(()=>x.classList.remove('here'),900);});});});
   root.querySelectorAll('input[data-k],textarea[data-k]').forEach(el=>el.oninput=()=>{
     let v=el.value;const kind=el.dataset.kind;
     if(kind==='dm'||kind==='int'){v=v.replace(/\D/g,'');el.value=v;}
